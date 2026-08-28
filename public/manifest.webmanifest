@@ -1,0 +1,11 @@
+{
+  "name": "小步 เสี่ยวปู้ — เรียนจีน HSK 1",
+  "short_name": "小步 HSK1",
+  "description": "แอพเรียนภาษาจีน HSK 1 สำหรับผู้เรียนชาวไทย",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f9f7f2",
+  "theme_color": "#e94f37",
+  "lang": "th",
+  "icons": []
+}
