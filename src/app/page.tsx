@@ -6,7 +6,7 @@ import {
   Flame, GraduationCap, Headphones, Home, LibraryBig, Medal, Menu, RotateCcw,
   Search, Sparkles, Star, Trophy, Volume2, X,
 } from "lucide-react";
-import { allWords, lessons, type Lesson } from "@/data/content";
+import { allWords, lessons, type GrammarPoint, type Lesson } from "@/data/content";
 
 type View = "home" | "lessons" | "lesson" | "flashcards" | "quiz" | "progress";
 type QuizMode = "chinese-to-thai" | "thai-to-chinese";
@@ -120,9 +120,46 @@ function LessonPlayer({ lesson, progress, updateProgress, navigate }: { lesson: 
   };
   return <section className="section-wrap page-section lesson-player"><button className="back-button" onClick={() => navigate("lessons")}><ArrowLeft size={18}/> บทเรียนทั้งหมด</button><div className="lesson-header"><span className={`big-symbol ${lesson.color}`}>{lesson.icon}</span><div><span>บทที่ {lesson.id}</span><h1>{lesson.title}</h1><p>{lesson.subtitle}</p></div></div><div className="tabs"><button className={tab === "vocab" ? "active" : ""} onClick={() => setTab("vocab")}>คำศัพท์</button><button className={tab === "grammar" ? "active" : ""} onClick={() => setTab("grammar")}>แกรมม่า</button><button className={tab === "dialogue" ? "active" : ""} onClick={() => setTab("dialogue")}>บทสนทนา</button></div>
   {tab === "vocab" && <div className="vocab-list">{lesson.words.map((w, i) => <article key={w.id} className="vocab-row"><span className="word-index">{i + 1}</span><div className="hanzi">{w.hanzi}</div><div className="word-main"><b>{w.pinyin}</b><span>{w.thai}</span><small>{w.type}</small></div><div className="example"><b>{w.example}</b><span>{w.examplePinyin}</span><small>{w.exampleThai}</small></div><button className="sound-button" onClick={() => speak(w.hanzi)} aria-label={`ฟังเสียง ${w.hanzi}`}><Volume2/></button></article>)}</div>}
-  {tab === "grammar" && <article className="grammar-card"><span className="kicker">โครงสร้างสำคัญ</span><h2>{lesson.grammar.title}</h2><div className="formula">{lesson.grammar.formula}</div><p>{lesson.grammar.explanation}</p><div className="grammar-example"><button onClick={() => speak("我是学生")}><Volume2/></button><div><b>我是学生。</b><span>wǒ shì xuésheng.</span><small>ฉันเป็นนักเรียน</small></div></div></article>}
+  {tab === "grammar" && <GrammarPanel grammar={lesson.grammar} lessonId={lesson.id} />}
   {tab === "dialogue" && <div className="dialogue-card"><div className="dialogue-head"><h2>บทสนทนาสั้น</h2><button onClick={() => speak(lesson.dialogue.map(d => d.hanzi).join(" "))}><Volume2/> ฟังทั้งหมด</button></div>{lesson.dialogue.map((d, i) => <div className="dialogue-line" key={i}><span>{d.speaker}</span><button onClick={() => speak(d.hanzi)}><Volume2/></button><div><b>{d.hanzi}</b><em>{d.pinyin}</em><small>{d.thai}</small></div></div>)}</div>}
   <button className="complete-button" onClick={complete}><Check/> {progress.completedLessons.includes(lesson.id) ? "เรียนบทนี้แล้ว" : "เรียนจบบทนี้ +50 XP"}</button></section>;
+}
+
+function GrammarPanel({ grammar, lessonId }: { grammar: GrammarPoint; lessonId: number }) {
+  const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const correct = selectedAnswer === grammar.exercise.answer;
+
+  const chooseAnswer = (choice: string) => {
+    if (checked) return;
+    setSelectedAnswer(choice);
+  };
+
+  return <div className="grammar-section">
+    <article className="grammar-card">
+      <div className="grammar-heading"><div><span className="kicker">แกรมม่าประจำบทที่ {lessonId}</span><h2>{grammar.title}</h2></div><span className="grammar-badge">文法</span></div>
+      <div className="formula"><small>โครงสร้างประโยค</small><strong>{grammar.formula}</strong></div>
+      <p className="grammar-explanation">{grammar.explanation}</p>
+
+      <section className="grammar-block"><h3><span>1</span> วิธีใช้</h3><ul className="grammar-usage">{grammar.usage.map((item) => <li key={item}>{item}</li>)}</ul></section>
+
+      <section className="grammar-block"><h3><span>2</span> ตัวอย่างประโยค</h3><div className="grammar-examples">{grammar.examples.map((example, index) => <article className="grammar-example" key={example.hanzi}>
+        <span className="example-number">{index + 1}</span><div><b>{example.hanzi}</b><em>{example.pinyin}</em><small>{example.thai}</small></div><button type="button" onClick={() => speak(example.hanzi)} aria-label={`ฟังเสียง ${example.hanzi}`} title="ฟังเสียงประโยค"><Volume2/></button>
+      </article>)}</div></section>
+
+      <aside className="grammar-caution"><b><Sparkles size={17}/> จำไว้</b><ul>{grammar.cautions.map((item) => <li key={item}>{item}</li>)}</ul></aside>
+    </article>
+
+    <article className="grammar-practice">
+      <div className="practice-heading"><div><span className="kicker">ลองทำดู</span><h3>แบบฝึกหัดสั้น</h3></div><GraduationCap/></div>
+      <p>{grammar.exercise.prompt}</p>
+      <div className="grammar-choices">{grammar.exercise.choices.map((choice) => {
+        const state = checked ? (choice === grammar.exercise.answer ? "correct" : choice === selectedAnswer ? "wrong" : "") : choice === selectedAnswer ? "selected" : "";
+        return <button type="button" key={choice} className={state} onClick={() => chooseAnswer(choice)} disabled={checked}>{choice}{checked && choice === grammar.exercise.answer && <Check size={17}/>}</button>;
+      })}</div>
+      {!checked ? <button type="button" className="grammar-check" onClick={() => setChecked(true)} disabled={!selectedAnswer}>ตรวจคำตอบ</button> : <div className={`grammar-feedback ${correct ? "success" : "error"}`}><div>{correct ? <Check/> : <X/>}<span><b>{correct ? "ถูกต้อง! เก่งมาก" : `คำตอบที่ถูกคือ “${grammar.exercise.answer}”`}</b><small>{grammar.exercise.explanation}</small></span></div><button type="button" onClick={() => { setSelectedAnswer(null); setChecked(false); }}><RotateCcw size={16}/> ทำอีกครั้ง</button></div>}
+    </article>
+  </div>;
 }
 
 function Flashcards({ progress, updateProgress }: { progress: Progress; updateProgress: (p: Progress) => void }) {
