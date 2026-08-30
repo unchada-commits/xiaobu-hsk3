@@ -10,9 +10,12 @@ import { allWords, lessons, type GrammarPoint, type Lesson } from "@/data/conten
 
 type View = "home" | "lessons" | "lesson" | "flashcards" | "quiz" | "progress";
 type QuizMode = "chinese-to-thai" | "thai-to-chinese";
-type Progress = { completedLessons: number[]; mastered: string[]; xp: number; streak: number; lastStudy: string };
+type Progress = { completedLessons: number[]; mastered: string[]; xp: number; streak: number; lastStudy: string; courseId: string };
 
-const defaultProgress: Progress = { completedLessons: [], mastered: [], xp: 120, streak: 3, lastStudy: "" };
+const COURSE_ID = "hsk3-2021-levels-1-3";
+const defaultProgress: Progress = { completedLessons: [], mastered: [], xp: 120, streak: 3, lastStudy: "", courseId: COURSE_ID };
+const PROGRESS_KEY = "xiaobu-progress";
+const COURSE_NAME = "HSK 3.0";
 
 function speak(text: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -30,14 +33,30 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem("xiaobu-progress");
-    if (stored) setProgress(JSON.parse(stored));
+    const stored = localStorage.getItem(PROGRESS_KEY);
+    if (stored) {
+      try {
+        const saved = JSON.parse(stored) as Partial<Progress>;
+        const sameCourse = saved.courseId === COURSE_ID;
+        const migrated: Progress = {
+          ...defaultProgress,
+          ...saved,
+          courseId: COURSE_ID,
+          completedLessons: sameCourse && Array.isArray(saved.completedLessons) ? saved.completedLessons : [],
+          mastered: sameCourse && Array.isArray(saved.mastered) ? saved.mastered : [],
+        };
+        setProgress(migrated);
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(migrated));
+      } catch {
+        setProgress(defaultProgress);
+      }
+    }
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
   }, []);
 
   const updateProgress = (next: Progress) => {
     setProgress(next);
-    localStorage.setItem("xiaobu-progress", JSON.stringify(next));
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
   };
 
   const navigate = (next: View) => { setView(next); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -45,7 +64,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Header view={view} navigate={navigate} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
+      <Header view={view} progress={progress} navigate={navigate} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
       <main>
         {view === "home" && <Dashboard progress={progress} openLesson={openLesson} navigate={navigate} />}
         {view === "lessons" && <LessonsPage progress={progress} openLesson={openLesson} />}
@@ -59,20 +78,22 @@ export default function App() {
   );
 }
 
-function Header({ view, navigate, menuOpen, setMenuOpen }: { view: View; navigate: (v: View) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void }) {
+function Header({ view, progress, navigate, menuOpen, setMenuOpen }: { view: View; progress: Progress; navigate: (v: View) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void }) {
   const nav = [["home", "หน้าหลัก"], ["lessons", "บทเรียน"], ["flashcards", "ทบทวน"], ["quiz", "แบบฝึกหัด"], ["progress", "ความคืบหน้า"]] as const;
   return <header className="topbar">
     <button className="brand" onClick={() => navigate("home")}><span className="brand-mark">小步</span><span><b>เสี่ยวปู้</b><small>ภาษาจีนทีละก้าว</small></span></button>
     <nav className={menuOpen ? "desktop-nav open" : "desktop-nav"}>
       {nav.map(([id, label]) => <button key={id} className={view === id || (view === "lesson" && id === "lessons") ? "active" : ""} onClick={() => navigate(id)}>{label}</button>)}
     </nav>
-    <div className="header-actions"><button className="streak-pill"><Flame size={17} fill="currentColor"/> 3 วัน</button><button aria-label="เปิดเมนู" className="menu-button" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button></div>
+    <div className="header-actions"><button className="streak-pill"><Flame size={17} fill="currentColor"/> {progress.streak} วัน</button><button aria-label="เปิดเมนู" className="menu-button" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button></div>
   </header>;
 }
 
 function Dashboard({ progress, openLesson, navigate }: { progress: Progress; openLesson: (l: Lesson) => void; navigate: (v: View) => void }) {
-  const nextLesson = lessons[Math.min(progress.completedLessons.length, lessons.length - 1)];
-  const percent = Math.round((progress.completedLessons.length / lessons.length) * 100);
+  const completedCount = new Set(progress.completedLessons.filter((id) => lessons.some((lesson) => lesson.id === id))).size;
+  const masteredCount = new Set(progress.mastered.filter((id) => allWords.some((word) => word.id === id))).size;
+  const nextLesson = lessons.find((lesson) => !progress.completedLessons.includes(lesson.id)) ?? lessons.at(-1)!;
+  const percent = Math.round((completedCount / lessons.length) * 100);
   return <>
     <section className="hero section-wrap">
       <div className="hero-copy"><span className="eyebrow"><Sparkles size={15}/> พร้อมเรียนต่อแล้ว</span><h1>สวัสดีตอนเช้า<br/><em>你好！</em></h1><p>ทุกก้าวเล็ก ๆ พาคุณเข้าใกล้ภาษาจีนมากขึ้น<br/>วันนี้มาเรียนกันต่ออีกนิดนะ</p><button className="primary-button" onClick={() => openLesson(nextLesson)}>เรียนต่อ บทที่ {nextLesson.id} <ArrowRight size={18}/></button></div>
@@ -81,9 +102,9 @@ function Dashboard({ progress, openLesson, navigate }: { progress: Progress; ope
 
     <section className="stats-strip section-wrap">
       <div><span className="stat-icon coral"><Flame/></span><p><strong>{progress.streak}</strong> วัน</p><small>เรียนต่อเนื่อง</small></div>
-      <div><span className="stat-icon blue"><BookOpen/></span><p><strong>{progress.mastered.length}</strong> คำ</p><small>จำได้แล้ว</small></div>
+      <div><span className="stat-icon blue"><BookOpen/></span><p><strong>{masteredCount}</strong> คำ</p><small>จำได้แล้ว</small></div>
       <div><span className="stat-icon gold"><Star/></span><p><strong>{progress.xp}</strong> XP</p><small>คะแนนสะสม</small></div>
-      <div className="course-stat"><div className="ring" style={{ "--progress": `${percent * 3.6}deg` } as React.CSSProperties}><span>{percent}%</span></div><p><b>HSK 1</b><small>ความคืบหน้ารวม</small></p></div>
+      <div className="course-stat"><div className="ring" style={{ "--progress": `${percent * 3.6}deg` } as React.CSSProperties}><span>{percent}%</span></div><p><b>{COURSE_NAME}</b><small>ความคืบหน้ารวม</small></p></div>
     </section>
 
     <section className="section-wrap content-section">
@@ -91,7 +112,7 @@ function Dashboard({ progress, openLesson, navigate }: { progress: Progress; ope
       <div className="lesson-grid">{lessons.slice(0, 4).map((l) => <LessonCard key={l.id} lesson={l} done={progress.completedLessons.includes(l.id)} locked={false} onClick={() => openLesson(l)} />)}</div>
     </section>
 
-    <section className="practice-band"><div className="section-wrap practice-inner"><div><span className="kicker light">ฝึกให้แม่นยำ</span><h2>พร้อมทบทวน<br/>คำศัพท์วันนี้หรือยัง?</h2><p>มีคำที่ถึงเวลาทบทวน <b>{Math.max(5, 10 - progress.mastered.length)}</b> คำ ใช้เวลาเพียง 5 นาที</p><button className="light-button" onClick={() => navigate("flashcards")}><RotateCcw size={18}/> เริ่มทบทวน</button></div><div className="cards-art"><span>你</span><span>好</span><span>学</span></div></div></section>
+    <section className="practice-band"><div className="section-wrap practice-inner"><div><span className="kicker light">ฝึกให้แม่นยำ</span><h2>พร้อมทบทวน<br/>คำศัพท์วันนี้หรือยัง?</h2><p>มีคำที่ถึงเวลาทบทวน <b>{Math.max(5, 10 - masteredCount)}</b> คำ ใช้เวลาเพียง 5 นาที</p><button className="light-button" onClick={() => navigate("flashcards")}><RotateCcw size={18}/> เริ่มทบทวน</button></div><div className="cards-art"><span>你</span><span>好</span><span>学</span></div></div></section>
 
     <section className="section-wrap tools-section"><div className="section-heading"><div><span className="kicker">ฝึกครบทุกทักษะ</span><h2>เครื่องมือฝึกฝน</h2></div></div><div className="tool-grid">
       <button onClick={() => navigate("flashcards")}><span className="tool-icon coral"><LibraryBig/></span><b>แฟลชการ์ด</b><small>จำศัพท์แบบเห็นผล</small><ChevronRight/></button>
@@ -105,7 +126,7 @@ function Dashboard({ progress, openLesson, navigate }: { progress: Progress; ope
 function LessonsPage({ progress, openLesson }: { progress: Progress; openLesson: (l: Lesson) => void }) {
   const [query, setQuery] = useState("");
   const filtered = lessons.filter(l => l.title.includes(query) || l.subtitle.includes(query));
-  return <section className="section-wrap page-section"><div className="page-title"><span className="kicker">หลักสูตร HSK 1</span><h1>เรียนรู้ทีละก้าว</h1><p>20 บทเรียน ครอบคลุมคำศัพท์และแกรมม่าที่จำเป็น</p></div><label className="search-box"><Search size={20}/><input placeholder="ค้นหาบทเรียน..." value={query} onChange={e => setQuery(e.target.value)}/></label><div className="lesson-grid full">{filtered.map((l) => <LessonCard key={l.id} lesson={l} done={progress.completedLessons.includes(l.id)} locked={false} onClick={() => openLesson(l)}/>)}</div></section>;
+  return <section className="section-wrap page-section"><div className="page-title"><span className="kicker">หลักสูตร {COURSE_NAME} ระดับ 1–3</span><h1>เรียนรู้ทีละก้าว</h1><p>{lessons.length} บทเรียน · คำศัพท์สะสม {allWords.length.toLocaleString("th-TH")} รายการ · แกรมม่าและบทสนทนา</p></div><label className="search-box"><Search size={20}/><input placeholder="ค้นหาบทเรียน..." value={query} onChange={e => setQuery(e.target.value)}/></label><div className="lesson-grid full">{filtered.map((l) => <LessonCard key={l.id} lesson={l} done={progress.completedLessons.includes(l.id)} locked={false} onClick={() => openLesson(l)}/>)}</div></section>;
 }
 
 function LessonCard({ lesson, done, locked, onClick }: { lesson: Lesson; done: boolean; locked: boolean; onClick: () => void }) {
@@ -114,12 +135,17 @@ function LessonCard({ lesson, done, locked, onClick }: { lesson: Lesson; done: b
 
 function LessonPlayer({ lesson, progress, updateProgress, navigate }: { lesson: Lesson; progress: Progress; updateProgress: (p: Progress) => void; navigate: (v: View) => void }) {
   const [tab, setTab] = useState<"vocab" | "grammar" | "dialogue">("vocab");
+  const [visibleWords, setVisibleWords] = useState(30);
+  useEffect(() => {
+    setTab("vocab");
+    setVisibleWords(30);
+  }, [lesson.id]);
   const complete = () => {
     if (!progress.completedLessons.includes(lesson.id)) updateProgress({ ...progress, completedLessons: [...progress.completedLessons, lesson.id], xp: progress.xp + 50, lastStudy: new Date().toISOString() });
     navigate("lessons");
   };
   return <section className="section-wrap page-section lesson-player"><button className="back-button" onClick={() => navigate("lessons")}><ArrowLeft size={18}/> บทเรียนทั้งหมด</button><div className="lesson-header"><span className={`big-symbol ${lesson.color}`}>{lesson.icon}</span><div><span>บทที่ {lesson.id}</span><h1>{lesson.title}</h1><p>{lesson.subtitle}</p></div></div><div className="tabs"><button className={tab === "vocab" ? "active" : ""} onClick={() => setTab("vocab")}>คำศัพท์</button><button className={tab === "grammar" ? "active" : ""} onClick={() => setTab("grammar")}>แกรมม่า</button><button className={tab === "dialogue" ? "active" : ""} onClick={() => setTab("dialogue")}>บทสนทนา</button></div>
-  {tab === "vocab" && <div className="vocab-list">{lesson.words.map((w, i) => <article key={w.id} className="vocab-row"><span className="word-index">{i + 1}</span><div className="hanzi">{w.hanzi}</div><div className="word-main"><b>{w.pinyin}</b><span>{w.thai}</span><small>{w.type}</small></div><div className="example"><b>{w.example}</b><span>{w.examplePinyin}</span><small>{w.exampleThai}</small></div><button className="sound-button" onClick={() => speak(w.hanzi)} aria-label={`ฟังเสียง ${w.hanzi}`}><Volume2/></button></article>)}</div>}
+  {tab === "vocab" && <><div className="vocab-list">{lesson.words.slice(0, visibleWords).map((w, i) => <article key={w.id} className="vocab-row"><span className="word-index">{i + 1}</span><div className="hanzi">{w.hanzi}</div><div className="word-main"><b>{w.pinyin}</b><span>{w.thai}</span><small>{w.type}</small></div><div className="example"><b>{w.example}</b><span>{w.examplePinyin}</span><small>{w.exampleThai}</small></div><button className="sound-button" onClick={() => speak(w.hanzi)} aria-label={`ฟังเสียง ${w.hanzi}`}><Volume2/></button></article>)}</div>{visibleWords < lesson.words.length && <button className="load-more-button" onClick={() => setVisibleWords((count) => Math.min(count + 30, lesson.words.length))}>แสดงคำศัพท์เพิ่ม ({lesson.words.length - visibleWords} คำ)</button>}</>}
   {tab === "grammar" && <GrammarPanel grammar={lesson.grammar} lessonId={lesson.id} />}
   {tab === "dialogue" && <div className="dialogue-card"><div className="dialogue-head"><h2>บทสนทนาสั้น</h2><button onClick={() => speak(lesson.dialogue.map(d => d.hanzi).join(" "))}><Volume2/> ฟังทั้งหมด</button></div>{lesson.dialogue.map((d, i) => <div className="dialogue-line" key={i}><span>{d.speaker}</span><button onClick={() => speak(d.hanzi)}><Volume2/></button><div><b>{d.hanzi}</b><em>{d.pinyin}</em><small>{d.thai}</small></div></div>)}</div>}
   <button className="complete-button" onClick={complete}><Check/> {progress.completedLessons.includes(lesson.id) ? "เรียนบทนี้แล้ว" : "เรียนจบบทนี้ +50 XP"}</button></section>;
@@ -163,7 +189,7 @@ function GrammarPanel({ grammar, lessonId }: { grammar: GrammarPoint; lessonId: 
 }
 
 function Flashcards({ progress, updateProgress }: { progress: Progress; updateProgress: (p: Progress) => void }) {
-  const cards = allWords.slice(0, 20); const [index, setIndex] = useState(0); const [flipped, setFlipped] = useState(false); const word = cards[index];
+  const cards = useMemo(() => [...allWords].sort(() => Math.random() - 0.5).slice(0, 30), []); const [index, setIndex] = useState(0); const [flipped, setFlipped] = useState(false); const word = cards[index];
   const rate = (mastered: boolean) => { const set = new Set(progress.mastered); if (mastered) set.add(word.id); else set.delete(word.id); updateProgress({ ...progress, mastered: [...set], xp: progress.xp + (mastered ? 10 : 2), lastStudy: new Date().toISOString() }); setIndex((index + 1) % cards.length); setFlipped(false); };
   return <section className="section-wrap page-section centered"><div className="page-title"><span className="kicker">ทบทวนวันนี้</span><h1>แฟลชการ์ด</h1><p>{index + 1} / {cards.length} · แตะการ์ดเพื่อดูคำตอบ</p></div><div className={`flashcard ${flipped ? "flipped" : ""}`} onClick={() => setFlipped(!flipped)}><button className="card-sound" onClick={e => { e.stopPropagation(); speak(word.hanzi); }}><Volume2/></button>{!flipped ? <><span className="card-label">คำนี้แปลว่าอะไร?</span><strong>{word.hanzi}</strong><em>{word.pinyin}</em></> : <><span className="card-label">คำตอบ</span><strong className="thai-answer">{word.thai}</strong><em>{word.hanzi} · {word.pinyin}</em><small>{word.example} — {word.exampleThai}</small></>}</div>{flipped && <div className="rating-buttons"><button onClick={() => rate(false)}><RotateCcw/> ยังไม่แม่น</button><button onClick={() => rate(true)}><Check/> จำได้แล้ว</button></div>}</section>;
 }
@@ -190,8 +216,7 @@ function Quiz({ progress, updateProgress, navigate }: { progress: Progress; upda
     }).sort(() => Math.random() - 0.5);
 
     return selectedWords.map((word) => {
-      const lessonId = Number(word.id.split("-")[0]);
-      const sameLesson = lessons.find((lesson) => lesson.id === lessonId)?.words ?? [];
+      const sameLesson = completedLessons.find((lesson) => lesson.words.some((candidate) => candidate.id === word.id))?.words ?? [];
       const completedWords = completedLessons.flatMap((lesson) => lesson.words);
       const candidatePools = [
         sameLesson.filter((candidate) => candidate.type === word.type),
@@ -284,8 +309,10 @@ function Quiz({ progress, updateProgress, navigate }: { progress: Progress; upda
 }
 
 function ProgressPage({ progress }: { progress: Progress }) {
-  const percent = Math.round(progress.completedLessons.length / lessons.length * 100);
-  return <section className="section-wrap page-section"><div className="page-title"><span className="kicker">พัฒนาการของฉัน</span><h1>ความคืบหน้า</h1><p>เก่งขึ้นทุกวัน เพราะคุณไม่หยุดก้าว</p></div><div className="progress-hero"><div className="large-ring" style={{ "--progress": `${percent * 3.6}deg` } as React.CSSProperties}><div><strong>{percent}%</strong><small>จบหลักสูตร</small></div></div><div><span>HSK 1 JOURNEY</span><h2>{percent < 50 ? "กำลังสร้างรากฐานที่แข็งแรง" : "ใกล้ถึงเป้าหมายแล้ว"}</h2><p>เรียนจบ {progress.completedLessons.length} จาก {lessons.length} บท · ทำต่อไปนะ!</p></div></div><div className="metric-grid"><article><Flame/><strong>{progress.streak}</strong><span>วันต่อเนื่อง</span></article><article><LibraryBig/><strong>{progress.mastered.length}</strong><span>คำที่จำได้</span></article><article><Trophy/><strong>{progress.xp}</strong><span>XP ทั้งหมด</span></article><article><Clock3/><strong>{Math.max(5, progress.completedLessons.length * 8)}</strong><span>นาทีที่เรียน</span></article></div><h2 className="subheading">ความคืบหน้ารายบท</h2><div className="chapter-progress">{lessons.slice(0, 8).map(l => <div key={l.id}><span>{String(l.id).padStart(2,"0")}</span><p><b>{l.title}</b><i><em style={{ width: progress.completedLessons.includes(l.id) ? "100%" : "0%" }}/></i></p><small>{progress.completedLessons.includes(l.id) ? "100%" : "0%"}</small></div>)}</div></section>;
+  const validCompleted = [...new Set(progress.completedLessons)].filter((id) => lessons.some((lesson) => lesson.id === id));
+  const validMastered = [...new Set(progress.mastered)].filter((id) => allWords.some((word) => word.id === id));
+  const percent = Math.round(validCompleted.length / lessons.length * 100);
+  return <section className="section-wrap page-section"><div className="page-title"><span className="kicker">พัฒนาการของฉัน</span><h1>ความคืบหน้า</h1><p>เก่งขึ้นทุกวัน เพราะคุณไม่หยุดก้าว</p></div><div className="progress-hero"><div className="large-ring" style={{ "--progress": `${percent * 3.6}deg` } as React.CSSProperties}><div><strong>{percent}%</strong><small>จบหลักสูตร</small></div></div><div><span>{COURSE_NAME} JOURNEY</span><h2>{percent < 50 ? "กำลังสร้างรากฐานที่แข็งแรง" : "ใกล้ถึงเป้าหมายแล้ว"}</h2><p>เรียนจบ {validCompleted.length} จาก {lessons.length} บท · ทำต่อไปนะ!</p></div></div><div className="metric-grid"><article><Flame/><strong>{progress.streak}</strong><span>วันต่อเนื่อง</span></article><article><LibraryBig/><strong>{validMastered.length}</strong><span>คำที่จำได้</span></article><article><Trophy/><strong>{progress.xp}</strong><span>XP ทั้งหมด</span></article><article><Clock3/><strong>{Math.max(5, validCompleted.length * 8)}</strong><span>นาทีที่เรียน</span></article></div><h2 className="subheading">ความคืบหน้ารายบท</h2><div className="chapter-progress">{lessons.map(l => <div key={l.id}><span>{String(l.id).padStart(2,"0")}</span><p><b>{l.title}</b><i><em style={{ width: validCompleted.includes(l.id) ? "100%" : "0%" }}/></i></p><small>{validCompleted.includes(l.id) ? "100%" : "0%"}</small></div>)}</div></section>;
 }
 
 function MobileNav({ view, navigate }: { view: View; navigate: (v: View) => void }) { const items = [["home", Home, "หน้าหลัก"], ["lessons", BookOpen, "บทเรียน"], ["flashcards", RotateCcw, "ทบทวน"], ["quiz", Medal, "ฝึกทำ"], ["progress", BarChart3, "สถิติ"]] as const; return <nav className="mobile-nav">{items.map(([v, Icon, label]) => <button key={v} className={view === v || (view === "lesson" && v === "lessons") ? "active" : ""} onClick={() => navigate(v)}><Icon/><span>{label}</span></button>)}</nav>; }

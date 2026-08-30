@@ -6,11 +6,11 @@ const thai = Noto_Sans_Thai({ subsets: ["thai"], variable: "--font-thai" });
 const chinese = Noto_Sans_SC({ subsets: ["latin"], variable: "--font-chinese" });
 
 export const metadata: Metadata = {
-  title: "小步 เสี่ยวปู้ — เรียนจีน HSK 1",
-  description: "เรียนคำศัพท์ แกรมม่า และฝึกสอบ HSK 1 สำหรับผู้เรียนชาวไทย",
-  applicationName: "小步 HSK1",
+  title: "小步 เสี่ยวปู้ — เรียนจีน HSK 3.0",
+  description: "เรียนคำศัพท์สะสมระดับ 1–3 แกรมม่า และฝึกสอบ HSK 3.0 สำหรับผู้เรียนชาวไทย",
+  applicationName: "小步 HSK3",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "小步 HSK1", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "小步 HSK3", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

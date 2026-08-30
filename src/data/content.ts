@@ -1,3 +1,5 @@
+import vocabularyData from "./hsk3-vocabulary.json";
+
 export type Word = {
   id: string;
   hanzi: string;
@@ -41,30 +43,33 @@ export type Lesson = {
   dialogue: { speaker: string; hanzi: string; pinyin: string; thai: string }[];
 };
 
-const rawLessons = [
-  ["ทักทายและแนะนำตัว", "เริ่มต้นบทสนทนาแรก", "你好|nǐ hǎo|สวัสดี,谢谢|xièxie|ขอบคุณ,再见|zàijiàn|ลาก่อน,叫|jiào|ชื่อว่า,名字|míngzi|ชื่อ"],
-  ["ตัวเลขและหน่วย", "นับเลขและบอกจำนวน", "零|líng|ศูนย์,一|yī|หนึ่ง,二|èr|สอง,两|liǎng|สอง (ใช้บอกจำนวน),三|sān|สาม,四|sì|สี่,五|wǔ|ห้า,六|liù|หก,七|qī|เจ็ด,八|bā|แปด,九|jiǔ|เก้า,十|shí|สิบ,百|bǎi|ร้อย,千|qiān|พัน,几|jǐ|กี่,多少|duōshao|เท่าไร,个|gè|ลักษณนามทั่วไป"],
-  ["ตัวฉันและครอบครัว", "แนะนำคนใกล้ตัว", "我|wǒ|ฉัน,你|nǐ|คุณ,爸爸|bàba|พ่อ,妈妈|māma|แม่,家|jiā|บ้าน/ครอบครัว"],
-  ["วันและเวลา", "นัดหมายให้ตรงเวลา", "今天|jīntiān|วันนี้,明天|míngtiān|พรุ่งนี้,星期|xīngqī|สัปดาห์,点|diǎn|นาฬิกา,现在|xiànzài|ตอนนี้"],
-  ["อาหารและเครื่องดื่ม", "สั่งเมนูโปรด", "吃|chī|กิน,喝|hē|ดื่ม,米饭|mǐfàn|ข้าวสวย,水|shuǐ|น้ำ,茶|chá|ชา"],
-  ["สถานที่รอบตัว", "ถามทางและบอกตำแหน่ง", "学校|xuéxiào|โรงเรียน,医院|yīyuàn|โรงพยาบาล,商店|shāngdiàn|ร้านค้า,家|jiā|บ้าน,哪儿|nǎr|ที่ไหน"],
-  ["ชีวิตในโรงเรียน", "เรียนรู้ในห้องเรียน", "学生|xuésheng|นักเรียน,老师|lǎoshī|ครู,书|shū|หนังสือ,学习|xuéxí|เรียน,汉语|Hànyǔ|ภาษาจีน"],
-  ["งานและอาชีพ", "พูดคุยเรื่องการทำงาน", "工作|gōngzuò|ทำงาน,医生|yīshēng|หมอ,老师|lǎoshī|ครู,公司|gōngsī|บริษัท,同事|tóngshì|เพื่อนร่วมงาน"],
-  ["การเดินทาง", "ไปยังจุดหมาย", "去|qù|ไป,来|lái|มา,出租车|chūzūchē|แท็กซี่,飞机|fēijī|เครื่องบิน,坐|zuò|โดยสาร"],
-  ["ซื้อของ", "ถามราคาอย่างมั่นใจ", "买|mǎi|ซื้อ,钱|qián|เงิน,多少|duōshao|เท่าไร,块|kuài|หยวน,东西|dōngxi|สิ่งของ"],
-  ["อากาศและฤดูกาล", "คุยเรื่องดินฟ้าอากาศ", "天气|tiānqì|อากาศ,热|rè|ร้อน,冷|lěng|หนาว,下雨|xiàyǔ|ฝนตก,怎么样|zěnmeyàng|เป็นอย่างไร"],
-  ["ร่างกายและสุขภาพ", "บอกอาการเบื้องต้น", "身体|shēntǐ|ร่างกาย,生病|shēngbìng|ป่วย,医生|yīshēng|หมอ,眼睛|yǎnjing|ตา,休息|xiūxi|พักผ่อน"],
-  ["กิจวัตรประจำวัน", "เล่าเรื่องแต่ละวัน", "起床|qǐchuáng|ตื่นนอน,睡觉|shuìjiào|นอน,回|huí|กลับ,看|kàn|ดู/อ่าน,时候|shíhou|เวลา"],
-  ["งานอดิเรก", "สิ่งที่ชอบทำ", "喜欢|xǐhuan|ชอบ,看书|kànshū|อ่านหนังสือ,电影|diànyǐng|ภาพยนตร์,音乐|yīnyuè|ดนตรี,游泳|yóuyǒng|ว่ายน้ำ"],
-  ["สีและเสื้อผ้า", "บรรยายสิ่งที่สวมใส่", "衣服|yīfu|เสื้อผ้า,红|hóng|สีแดง,白|bái|สีขาว,漂亮|piàoliang|สวย,件|jiàn|ตัว (เสื้อผ้า)"],
-  ["สัตว์และธรรมชาติ", "รู้จักโลกรอบตัว", "猫|māo|แมว,狗|gǒu|สุนัข,鸟|niǎo|นก,山|shān|ภูเขา,水|shuǐ|น้ำ"],
-  ["ความรู้สึก", "บอกอารมณ์ของเรา", "高兴|gāoxìng|ดีใจ,爱|ài|รัก,想|xiǎng|คิดถึง/อยาก,累|lèi|เหนื่อย,对不起|duìbuqǐ|ขอโทษ"],
-  ["เทคโนโลยีและสื่อสาร", "ติดต่อกันง่าย ๆ", "电脑|diànnǎo|คอมพิวเตอร์,电视|diànshì|โทรทัศน์,电话|diànhuà|โทรศัพท์,打电话|dǎ diànhuà|โทรศัพท์,喂|wèi|ฮัลโหล"],
-  ["ทบทวนบทสนทนา", "รวมสถานการณ์ใกล้ตัว", "请|qǐng|เชิญ/กรุณา,没关系|méiguānxi|ไม่เป็นไร,认识|rènshi|รู้จัก,朋友|péngyou|เพื่อน,帮助|bāngzhù|ช่วยเหลือ"],
-  ["พร้อมสอบ HSK 1", "สรุปคำสำคัญก่อนสอบ", "会|huì|สามารถ,能|néng|สามารถ,可以|kěyǐ|อนุญาต/สามารถ,已经|yǐjīng|แล้ว,一起|yìqǐ|ด้วยกัน"],
+type VocabularyEntry = { id: string; hanzi: string; pinyin: string; thai: string; level: 1 | 2 | 3 };
+
+const vocabulary = vocabularyData as VocabularyEntry[];
+const lessonPlan = [
+  [1, "พื้นฐานระดับ 1 · ชุดที่ 1", "คำพื้นฐานสำหรับการสื่อสารในชีวิตประจำวัน"],
+  [1, "พื้นฐานระดับ 1 · ชุดที่ 2", "คำกริยา บุคคล และสิ่งรอบตัว"],
+  [1, "พื้นฐานระดับ 1 · ชุดที่ 3", "คำถาม จำนวน เวลา และสถานที่"],
+  [1, "พื้นฐานระดับ 1 · ชุดที่ 4", "ทบทวนคลังคำระดับ 1 ให้ครบถ้วน"],
+  [2, "ต่อยอดระดับ 2 · ชุดที่ 1", "ขยายคำศัพท์สำหรับบทสนทนาที่ยาวขึ้น"],
+  [2, "ต่อยอดระดับ 2 · ชุดที่ 2", "ชีวิตประจำวัน การเรียน และการทำงาน"],
+  [2, "ต่อยอดระดับ 2 · ชุดที่ 3", "ความรู้สึก ความคิดเห็น และประสบการณ์"],
+  [2, "ต่อยอดระดับ 2 · ชุดที่ 4", "การเดินทาง บริการ และสังคม"],
+  [2, "ต่อยอดระดับ 2 · ชุดที่ 5", "คำเชื่อมและรูปประโยคที่ใช้บ่อย"],
+  [2, "ต่อยอดระดับ 2 · ชุดที่ 6", "ฝึกอ่านและจับใจความระดับกลาง"],
+  [2, "ต่อยอดระดับ 2 · ชุดที่ 7", "ทบทวนคลังคำระดับ 2 ให้ครบถ้วน"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 1", "คำศัพท์เชิงอธิบายและการแสดงความคิดเห็น"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 2", "การศึกษา อาชีพ และความรับผิดชอบ"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 3", "สังคม วัฒนธรรม และการสื่อสาร"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 4", "เหตุผล ผลลัพธ์ และการเปรียบเทียบ"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 5", "สถานการณ์จริงและการแก้ปัญหา"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 6", "คำกริยาและคำวิเศษณ์ระดับกลาง"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 7", "ฝึกอ่านประโยคและข้อความที่ซับซ้อนขึ้น"],
+  [3, "ก้าวสู่ระดับ 3 · ชุดที่ 8", "สรุปคำสำคัญก่อนสอบ"],
+  [3, "พร้อมสอบ HSK 3.0", "ทบทวนคลังคำระดับ 1–3 แบบสะสม"],
 ] as const;
 
-const icons = ["👋", "✦", "⌂", "◷", "🥢", "⌖", "✎", "▣", "➜", "🛍", "☀", "♡", "☕", "♫", "◈", "♧", "☺", "◉", "✦", "旗"];
+const icons = ["基", "础", "听", "说", "进", "步", "读", "写", "练", "习", "成", "长", "知", "识", "应", "用", "理", "解", "复", "考"];
 const colors = ["coral", "gold", "blue", "violet", "green"];
 
 const grammarBank: GrammarPoint[] = [
@@ -290,20 +295,31 @@ const grammarBank: GrammarPoint[] = [
   },
 ];
 
-export const lessons: Lesson[] = rawLessons.map(([title, subtitle, raw], lessonIndex) => {
-  const words: Word[] = raw.split(",").map((entry, wordIndex) => {
-    const [hanzi, pinyin, thai] = entry.split("|");
+const lessonsPerLevel = { 1: 4, 2: 7, 3: 9 } as const;
+const levelOffsets = { 1: 0, 2: 0, 3: 0 };
+
+export const lessons: Lesson[] = lessonPlan.map(([level, title, subtitle], lessonIndex) => {
+  const levelWords = vocabulary.filter((word) => word.level === level);
+  const lessonCount = lessonsPerLevel[level];
+  const localIndex = levelOffsets[level]++;
+  const start = Math.floor((localIndex * levelWords.length) / lessonCount);
+  const end = Math.floor(((localIndex + 1) * levelWords.length) / lessonCount);
+  const words: Word[] = levelWords.slice(start, end).map((entry) => {
+    const hanzi = entry.hanzi.split("|")[0];
+    const pinyin = entry.pinyin.split("|")[0].trim();
+    const thai = entry.thai.split("|")[0].trim();
     return {
-      id: `${lessonIndex + 1}-${wordIndex + 1}`,
+      id: entry.id,
       hanzi,
       pinyin,
       thai,
-      type: wordIndex % 2 ? "คำนาม" : "คำศัพท์สำคัญ",
-      example: wordIndex === 0 ? `${hanzi}！` : `我${hanzi}。`,
-      examplePinyin: wordIndex === 0 ? `${pinyin}!` : `wǒ ${pinyin}.`,
-      exampleThai: wordIndex === 0 ? `${thai}!` : `ฉัน...${thai}`,
+      type: `คำศัพท์ HSK 3.0 ระดับ ${entry.level}`,
+      example: hanzi,
+      examplePinyin: pinyin,
+      exampleThai: thai,
     };
   });
+  const grammar = grammarBank[lessonIndex];
   return {
     id: lessonIndex + 1,
     title,
@@ -311,11 +327,8 @@ export const lessons: Lesson[] = rawLessons.map(([title, subtitle, raw], lessonI
     icon: icons[lessonIndex],
     color: colors[lessonIndex % colors.length],
     words,
-    grammar: grammarBank[lessonIndex],
-    dialogue: [
-      { speaker: "A", hanzi: lessonIndex === 0 ? "你好！你叫什么名字？" : `你${words[0].hanzi}吗？`, pinyin: lessonIndex === 0 ? "nǐ hǎo! nǐ jiào shénme míngzi?" : `nǐ ${words[0].pinyin} ma?`, thai: lessonIndex === 0 ? "สวัสดี! คุณชื่ออะไร?" : `คุณ...${words[0].thai}ไหม?` },
-      { speaker: "B", hanzi: lessonIndex === 0 ? "我叫小明。很高兴认识你。" : `我${words[0].hanzi}。`, pinyin: lessonIndex === 0 ? "wǒ jiào Xiǎomíng. hěn gāoxìng rènshi nǐ." : `wǒ ${words[0].pinyin}.`, thai: lessonIndex === 0 ? "ฉันชื่อเสี่ยวหมิง ยินดีที่ได้รู้จัก" : `ฉัน...${words[0].thai}` },
-    ],
+    grammar,
+    dialogue: grammar.examples.map((example, exampleIndex) => ({ speaker: exampleIndex % 2 === 0 ? "A" : "B", ...example })),
   };
 });
 

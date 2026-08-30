@@ -1,12 +1,14 @@
 {
-  "name": "hsk1-thai-learning",
+  "name": "hsk3-thai-learning",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "generate:vocabulary": "node scripts/generate-hsk3-vocabulary.mjs",
+    "validate:vocabulary": "node scripts/validate-hsk3-vocabulary.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -15,12 +17,15 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.2.0",
+    "@leonsilicon/hsk3.0": "^0.0.0",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@eslint/eslintrc": "^3.2.0",
     "eslint": "^9.17.0",
     "eslint-config-next": "^15.5.0",
+    "google-translate-api-x": "^10.7.3",
+    "pinyin-pro": "^3.29.3",
     "typescript": "^5.7.0"
   }
 }

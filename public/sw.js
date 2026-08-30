@@ -1,4 +1,4 @@
-const CACHE = "xiaobu-hsk1-v1";
+const CACHE = "xiaobu-hsk3-v1";
 const CORE = ["/", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
