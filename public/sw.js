@@ -1,4 +1,4 @@
-const CACHE = "xiaobu-hsk3-v3";
+const CACHE = "xiaobu-hsk3-v4";
 const CORE = ["/", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -17,6 +17,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (new URL(event.request.url).pathname === "/api/speech") return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {

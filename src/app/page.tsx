@@ -18,12 +18,14 @@ const PROGRESS_KEY = "xiaobu-progress";
 const COURSE_NAME = "HSK 3.0";
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let speechTimer: ReturnType<typeof setTimeout> | null = null;
+let activeAudio: HTMLAudioElement | null = null;
 
 function speak(text: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
-  const synth = window.speechSynthesis;
+  if (typeof window === "undefined") return;
 
-  const play = () => {
+  const playSystemVoice = () => {
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+    const synth = window.speechSynthesis;
     const utterance = new SpeechSynthesisUtterance(text);
     const chineseVoice = synth.getVoices().find((voice) => /^zh[-_](CN|Hans)/i.test(voice.lang))
       ?? synth.getVoices().find((voice) => /^zh/i.test(voice.lang));
@@ -39,15 +41,41 @@ function speak(text: string) {
     synth.speak(utterance);
   };
 
+  const playAudioFallback = () => {
+    activeAudio?.pause();
+    const audio = new Audio(`/api/speech?text=${encodeURIComponent(text)}`);
+    audio.preload = "auto";
+    audio.volume = 1;
+    activeAudio = audio;
+    audio.onended = () => {
+      if (activeAudio === audio) activeAudio = null;
+    };
+    audio.onerror = () => {
+      if (activeAudio === audio) activeAudio = null;
+      playSystemVoice();
+    };
+    void audio.play().catch(() => playSystemVoice());
+  };
+
   if (speechTimer) clearTimeout(speechTimer);
-  if (synth.speaking || synth.pending || synth.paused) {
+  const useAudioFile = /Android|SamsungBrowser/i.test(navigator.userAgent);
+  if (useAudioFile) {
+    window.speechSynthesis?.cancel();
+    playAudioFallback();
+    return;
+  }
+
+  const synth = window.speechSynthesis;
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
+    playAudioFallback();
+  } else if (synth.speaking || synth.pending || synth.paused) {
     synth.cancel();
     speechTimer = setTimeout(() => {
       speechTimer = null;
-      play();
+      playSystemVoice();
     }, 120);
   } else {
-    play();
+    playSystemVoice();
   }
 }
 
