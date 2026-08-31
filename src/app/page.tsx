@@ -16,14 +16,39 @@ const COURSE_ID = "hsk3-2021-levels-1-3";
 const defaultProgress: Progress = { completedLessons: [], mastered: [], xp: 120, streak: 3, lastStudy: "", courseId: COURSE_ID };
 const PROGRESS_KEY = "xiaobu-progress";
 const COURSE_NAME = "HSK 3.0";
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let speechTimer: ReturnType<typeof setTimeout> | null = null;
 
 function speak(text: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const voice = new SpeechSynthesisUtterance(text);
-  voice.lang = "zh-CN";
-  voice.rate = 0.78;
-  speechSynthesis.speak(voice);
+  const synth = window.speechSynthesis;
+
+  const play = () => {
+    const utterance = new SpeechSynthesisUtterance(text);
+    const chineseVoice = synth.getVoices().find((voice) => /^zh[-_](CN|Hans)/i.test(voice.lang))
+      ?? synth.getVoices().find((voice) => /^zh/i.test(voice.lang));
+    utterance.lang = chineseVoice?.lang || "zh-CN";
+    utterance.voice = chineseVoice ?? null;
+    utterance.rate = 0.78;
+    utterance.volume = 1;
+    utterance.onend = utterance.onerror = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+    };
+    activeUtterance = utterance;
+    synth.resume();
+    synth.speak(utterance);
+  };
+
+  if (speechTimer) clearTimeout(speechTimer);
+  if (synth.speaking || synth.pending || synth.paused) {
+    synth.cancel();
+    speechTimer = setTimeout(() => {
+      speechTimer = null;
+      play();
+    }, 120);
+  } else {
+    play();
+  }
 }
 
 export default function App() {
@@ -33,6 +58,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
+    window.speechSynthesis.getVoices();
     const stored = localStorage.getItem(PROGRESS_KEY);
     if (stored) {
       try {
