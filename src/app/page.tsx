@@ -20,7 +20,7 @@ let activeUtterance: SpeechSynthesisUtterance | null = null;
 let speechTimer: ReturnType<typeof setTimeout> | null = null;
 
 function speak(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
   const synth = window.speechSynthesis;
 
   const play = () => {
@@ -58,7 +58,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    window.speechSynthesis.getVoices();
+    if (window.speechSynthesis) window.speechSynthesis.getVoices();
     const stored = localStorage.getItem(PROGRESS_KEY);
     if (stored) {
       try {
