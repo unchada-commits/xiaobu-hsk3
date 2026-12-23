@@ -1,3 +1,4 @@
+import exampleData from "./example-sentences.json";
 import vocabularyData from "./hsk3-vocabulary.json";
 
 export type Word = {
@@ -32,6 +33,8 @@ export type GrammarPoint = {
   };
 };
 
+export type DialogueLine = { speaker: string; hanzi: string; pinyin: string; thai: string };
+
 export type Lesson = {
   id: number;
   title: string;
@@ -40,7 +43,8 @@ export type Lesson = {
   color: string;
   words: Word[];
   grammar: GrammarPoint;
-  dialogue: { speaker: string; hanzi: string; pinyin: string; thai: string }[];
+  reviewGrammar: GrammarPoint[];
+  dialogue: DialogueLine[];
 };
 
 type VocabularyEntry = { id: string; hanzi: string; pinyin: string; thai: string; level: 1 | 2 | 3 };
@@ -72,7 +76,8 @@ const lessonPlan = [
 const icons = ["基", "础", "听", "说", "进", "步", "读", "写", "练", "习", "成", "长", "知", "识", "应", "用", "理", "解", "复", "考"];
 const colors = ["coral", "gold", "blue", "violet", "green"];
 
-const grammarBank: GrammarPoint[] = [
+// แกรมม่าพื้นฐานระดับ 1 (บทที่ 1–4)
+const levelOneGrammar: GrammarPoint[] = [
   {
     title: "是 / 不是 — บอกว่าใครเป็นอะไร", formula: "ประธาน + 是 / 不是 + คำนาม",
     explanation: "ใช้ 是 (shì) เชื่อมประธานกับคำนาม เช่น ชื่อ อาชีพ หรือสัญชาติ และเติม 吗 ท้ายประโยคเมื่อต้องการถามแบบใช่หรือไม่",
@@ -117,6 +122,10 @@ const grammarBank: GrammarPoint[] = [
     ], cautions: ["อย่าวางคำบอกเวลาไว้หลังกริยาแบบภาษาไทย", "几 กับ 点 ใช้ถามเวลาเป็นชั่วโมง"],
     exercise: { prompt: "เรียงให้ถูก: 我 / 明天 / 来", choices: ["我明天来。", "我来明天。", "明天来我。"], answer: "我明天来。", explanation: "คำบอกเวลา 明天 อยู่ก่อนกริยา 来" },
   },
+];
+
+// แกรมม่าพื้นฐานที่เหลือ แสดงต่อท้ายแกรมม่าหลักของบทที่ 1–4 ตาม reviewGrammarPlan
+const foundationGrammar: GrammarPoint[] = [
   {
     title: "想 / 要 — อยากและต้องการ", formula: "ประธาน + 想 / 要 + กริยา หรือ คำนาม",
     explanation: "想 (xiǎng) บอกความอยากแบบนุ่มนวล ส่วน 要 (yào) บอกความต้องการหรือความตั้งใจที่ชัดเจนกว่า",
@@ -125,7 +134,7 @@ const grammarBank: GrammarPoint[] = [
       { hanzi: "我想喝茶。", pinyin: "wǒ xiǎng hē chá.", thai: "ฉันอยากดื่มชา" },
       { hanzi: "我要一杯水。", pinyin: "wǒ yào yì bēi shuǐ.", thai: "ฉันเอาน้ำหนึ่งแก้ว" },
       { hanzi: "他不想吃米饭。", pinyin: "tā bù xiǎng chī mǐfàn.", thai: "เขาไม่อยากกินข้าว" },
-    ], cautions: ["在ร้านอาหาร 要 ฟังตรงกว่า 想 แต่ใช้ได้ตามบริบท", "不要 ยังใช้แปลว่า ‘อย่า’ ได้"],
+    ], cautions: ["ที่ร้านอาหาร 要 ฟังตรงกว่า 想 แต่ใช้ได้ตามบริบท", "不要 ยังใช้แปลว่า ‘อย่า’ ได้"],
     exercise: { prompt: "เติมคำ: 我___喝水。 (ฉันอยากดื่มน้ำ)", choices: ["想", "在", "是"], answer: "想", explanation: "想 ตามด้วยกริยา 喝 เพื่อบอกความอยาก" },
   },
   {
@@ -295,6 +304,399 @@ const grammarBank: GrammarPoint[] = [
   },
 ];
 
+// ลำดับใน foundationGrammar ที่แสดงในแต่ละบทของระดับ 1
+const reviewGrammarPlan = [
+  [2, 7, 11, 14],
+  [0, 5, 9, 10],
+  [1, 3, 4, 6],
+  [8, 12, 13, 15],
+];
+
+// แกรมม่าระดับ 2 (บทที่ 5–11) และระดับ 3 (บทที่ 12–20)
+// รหัส 【二xx】/【三xx】 คือเลขข้อใน 语法等级大纲 ของ 《国际中文教育中文水平等级标准》(GF 0025-2021)
+// อ้างอิงฉบับถอดความ: https://resources.allsetlearning.com/chinese/grammar/2021_HSK_grammar_points
+const levelTwoAndThreeGrammar: GrammarPoint[] = [
+  {
+    // 【二71】
+    title: "过 — เคยทำ (ประสบการณ์)", formula: "ประธาน + กริยา + 过 + กรรม",
+    explanation: "วาง 过 (guo) ไว้หลังกริยาทันที เพื่อบอกว่าเคยมีประสบการณ์นั้นมาก่อน ตรงกับคำว่า ‘เคย’ ในภาษาไทย แต่ตำแหน่งต่างกัน เพราะภาษาไทยวาง ‘เคย’ หน้ากริยา",
+    usage: ["บอกเล่า: กริยา + 过", "ปฏิเสธ: 没（有）+ กริยา + 过 = ไม่เคย", "คำถาม: กริยา + 过……吗？"],
+    examples: [
+      { hanzi: "我去过北京。", pinyin: "wǒ qù guo Běijīng.", thai: "ฉันเคยไปปักกิ่ง" },
+      { hanzi: "他没吃过中餐。", pinyin: "tā méi chī guo zhōngcān.", thai: "เขาไม่เคยกินอาหารจีน" },
+      { hanzi: "你看过这个电影吗？", pinyin: "nǐ kàn guo zhè ge diànyǐng ma?", thai: "คุณเคยดูหนังเรื่องนี้ไหม" },
+    ], cautions: ["ปฏิเสธด้วย 没 ไม่ใช้ 不 และยังต้องคง 过 ไว้", "过 เน้นว่าเคยมีประสบการณ์ ส่วน 了 เน้นว่าเหตุการณ์นั้นเกิดขึ้นหรือเสร็จแล้ว"],
+    exercise: { prompt: "เติมคำ: 我没去___中国。 (ฉันไม่เคยไปจีน)", choices: ["过", "了", "着"], answer: "过", explanation: "พูดถึงประสบการณ์ที่ไม่เคยมี จึงใช้ 没 + กริยา + 过" },
+  },
+  {
+    // 【二58】
+    title: "A 比 B — เปรียบเทียบว่าต่างกันเท่าไร", formula: "A + 比 + B + คุณศัพท์ (+ ส่วนต่าง)",
+    explanation: "ใช้ 比 (bǐ) เปรียบเทียบสองสิ่ง โดยวาง ‘比 + สิ่งที่นำมาเทียบ’ ไว้หน้าคำคุณศัพท์ ต่างจากภาษาไทยที่พูดว่า ‘สูงกว่าฉัน’ ถ้าต้องการบอกว่าต่างกันเท่าไร ให้เติมจำนวนหรือ 一点儿 / 得多 ไว้หลังคำคุณศัพท์",
+    usage: ["ต่างกันเล็กน้อย: คุณศัพท์ + 一点儿", "ต่างกันมาก: คุณศัพท์ + 得多", "ต่างกันเป็นจำนวน: คุณศัพท์ + จำนวน + หน่วย"],
+    examples: [
+      { hanzi: "今天比昨天热一点儿。", pinyin: "jīntiān bǐ zuótiān rè yìdiǎnr.", thai: "วันนี้ร้อนกว่าเมื่อวานนิดหน่อย" },
+      { hanzi: "坐地铁比坐公交车快得多。", pinyin: "zuò dìtiě bǐ zuò gōngjiāochē kuài de duō.", thai: "นั่งรถไฟใต้ดินเร็วกว่านั่งรถเมล์มาก" },
+      { hanzi: "这件衣服比那件贵五十块。", pinyin: "zhè jiàn yīfu bǐ nà jiàn guì wǔ shí kuài.", thai: "เสื้อตัวนี้แพงกว่าตัวนั้นห้าสิบหยวน" },
+    ], cautions: ["ห้ามใส่ 很 หรือ 非常 หน้าคุณศัพท์ในประโยค 比 เช่น ไม่พูด 他比我很高", "ถ้าจะบอกว่า ‘ไม่เท่า’ ใช้ A 没有 B + คุณศัพท์ เช่น 我没有他高"],
+    exercise: { prompt: "เลือกประโยคที่ถูกต้อง: ‘เขาสูงกว่าฉันนิดหน่อย’", choices: ["他比我高一点儿。", "他比我很高。", "他高比我一点儿。"], answer: "他比我高一点儿。", explanation: "比我 อยู่หน้าคุณศัพท์ 高 และส่วนต่าง 一点儿 อยู่หลังคุณศัพท์" },
+  },
+  {
+    // 【二51】
+    title: "กริยา + 得 — ทำได้ดีหรือเร็วแค่ไหน", formula: "ประธาน + กริยา + 得 + 很 / 不 + คุณศัพท์",
+    explanation: "ใช้ 得 (de) เชื่อมกริยากับคำที่ประเมินว่าการกระทำนั้นเป็นอย่างไร เช่น ‘วิ่งเร็ว’ คือ 跑得很快 ถ้ามีกรรมต้องพูดกริยาซ้ำอีกครั้งก่อน 得",
+    usage: ["ไม่มีกรรม: 跑得很快", "มีกรรม: กริยา + กรรม + กริยาเดิม + 得 + คุณศัพท์", "คำถาม: กริยา + 得怎么样？"],
+    examples: [
+      { hanzi: "他跑得很快。", pinyin: "tā pǎo de hěn kuài.", thai: "เขาวิ่งเร็วมาก" },
+      { hanzi: "她唱歌唱得很好听。", pinyin: "tā chànggē chàng de hěn hǎotīng.", thai: "เธอร้องเพลงเพราะมาก" },
+      { hanzi: "我昨天睡得不太好。", pinyin: "wǒ zuótiān shuì de bútài hǎo.", thai: "เมื่อวานฉันนอนไม่ค่อยหลับ" },
+    ], cautions: ["คำปฏิเสธอยู่หลัง 得 เช่น 说得不好 ไม่พูด 不说得好", "的 / 地 / 得 ออกเสียง de เหมือนกัน: 的 นำหน้าคำนาม 地 นำหน้ากริยา 得 ตามหลังกริยา"],
+    exercise: { prompt: "เติมคำ: 她写汉字写___很漂亮。", choices: ["得", "的", "地"], answer: "得", explanation: "หลังกริยา 写 ใช้ 得 เพื่อประเมินว่าเขียนเป็นอย่างไร" },
+  },
+  {
+    // 【二49】
+    title: "ส่วนเสริมบอกผล — 完 / 到 / 错 / 好 / 懂", formula: "ประธาน + กริยา + คำบอกผล (+ กรรม) + 了",
+    explanation: "ภาษาจีนวางคำบอกผลไว้ติดหลังกริยา เพื่อบอกว่าทำแล้วเกิดผลอย่างไร เช่น 找 คือ ‘หา’ แต่ 找到 คือ ‘หาเจอ’ และ 听 คือ ‘ฟัง’ แต่ 听懂 คือ ‘ฟังเข้าใจ’",
+    usage: ["完 = เสร็จ/จบ เช่น 写完", "到 = ได้/เจอ เช่น 找到", "错 = ผิด เช่น 写错", "好 = เรียบร้อย เช่น 准备好"],
+    examples: [
+      { hanzi: "作业我写完了。", pinyin: "zuòyè wǒ xiě wán le.", thai: "การบ้านฉันทำเสร็จแล้ว" },
+      { hanzi: "对不起，我打错电话了。", pinyin: "duìbuqǐ, wǒ dǎ cuò diànhuà le.", thai: "ขอโทษ ฉันโทรผิด" },
+      { hanzi: "老师说的话你听懂了吗？", pinyin: "lǎoshī shuō de huà nǐ tīng dǒng le ma?", thai: "ที่ครูพูดคุณฟังเข้าใจไหม" },
+    ], cautions: ["ปฏิเสธด้วย 没 และไม่ใส่ 了 เช่น 没找到 ไม่พูด 没找到了", "กรรมวางหลังคำบอกผล เช่น 写错汉字 ไม่พูด 写汉字错"],
+    exercise: { prompt: "เติมคำ: 我没听___，请再说一遍。 (ฉันฟังไม่เข้าใจ)", choices: ["懂", "到", "错"], answer: "懂", explanation: "听懂 = ฟังแล้วเข้าใจ ส่วน 听到 คือได้ยิน และ 听错 คือฟังผิด" },
+  },
+  {
+    // 【二50】
+    title: "กริยา + 来 / 去 — บอกทิศทาง", formula: "กริยา + 来 / 去 หรือ กริยา + สถานที่ + 来 / 去",
+    explanation: "เติม 来 (lái) หลังกริยาเมื่อเคลื่อนเข้าหาผู้พูด และเติม 去 (qù) เมื่อเคลื่อนออกจากผู้พูด คล้ายกับ ‘เข้ามา / เข้าไป’ ในภาษาไทย",
+    usage: ["进来 = เข้ามา / 进去 = เข้าไป", "回来 = กลับมา / 回去 = กลับไป", "带来 = นำมา / 打开 = เปิดออก"],
+    examples: [
+      { hanzi: "外边冷，快进来吧。", pinyin: "wàibiān lěng, kuài jìnlái ba.", thai: "ข้างนอกหนาว รีบเข้ามาเถอะ" },
+      { hanzi: "他回家去了。", pinyin: "tā huí jiā qù le.", thai: "เขากลับบ้านไปแล้ว" },
+      { hanzi: "我给你带来了一本书。", pinyin: "wǒ gěi nǐ dàilái le yì běn shū.", thai: "ฉันเอาหนังสือมาให้คุณเล่มหนึ่ง" },
+    ], cautions: ["ถ้ามีสถานที่ ต้องวางสถานที่ไว้ก่อน 来 / 去 เช่น 回家去 ไม่พูด 回去家", "เลือก 来 หรือ 去 โดยดูว่าผู้พูดอยู่ตรงไหน"],
+    exercise: { prompt: "เลือกประโยคที่ถูกต้อง: ‘เขากลับบ้านไปแล้ว’", choices: ["他回家去了。", "他回去家了。", "他家回去了。"], answer: "他回家去了。", explanation: "สถานที่ 家 ต้องอยู่ระหว่าง 回 กับ 去" },
+  },
+  {
+    // 【二60】
+    title: "是……的 — เน้นเวลา สถานที่ หรือวิธี", formula: "ประธาน + 是 + เวลา / สถานที่ / วิธี + กริยา + 的",
+    explanation: "ใช้เมื่อรู้อยู่แล้วว่าเหตุการณ์เกิดขึ้นแล้ว แต่ต้องการถามหรือเน้นว่าเกิดเมื่อไร ที่ไหน อย่างไร หรือกับใคร ส่วนที่ต้องการเน้นอยู่หลัง 是",
+    usage: ["เน้นเวลา: 是昨天来的", "เน้นวิธี: 是坐飞机来的", "ปฏิเสธ: 不是……的"],
+    examples: [
+      { hanzi: "我是去年来泰国的。", pinyin: "wǒ shì qùnián lái Tàiguó de.", thai: "ฉันมาเมืองไทยเมื่อปีที่แล้ว" },
+      { hanzi: "你是怎么来的？", pinyin: "nǐ shì zěnme lái de?", thai: "คุณมาอย่างไร" },
+      { hanzi: "我们不是在学校认识的。", pinyin: "wǒmen bú shì zài xuéxiào rènshi de.", thai: "พวกเราไม่ได้รู้จักกันที่โรงเรียน" },
+    ], cautions: ["ใช้กับเหตุการณ์ที่เกิดขึ้นแล้วเท่านั้น", "ในภาษาพูดละ 是 ได้ แต่ละ 的 ไม่ได้ และไม่ใช้ 了 แทน 的"],
+    exercise: { prompt: "เติมคำ: 你是什么时候来___？ (คุณมาตั้งแต่เมื่อไร)", choices: ["的", "了", "过"], answer: "的", explanation: "ถามเน้นเวลาของเหตุการณ์ที่เกิดแล้ว ใช้คู่ 是……的" },
+  },
+  {
+    // 【二66】
+    title: "如果……就…… — ถ้า...ก็...", formula: "如果 + เงื่อนไข（的话），ประธาน + 就 + ผลลัพธ์",
+    explanation: "如果 (rúguǒ) แปลว่า ‘ถ้า’ นำหน้าเงื่อนไข และ 就 (jiù) แปลว่า ‘ก็’ อยู่ในส่วนผลลัพธ์ โครงสร้างเหมือนภาษาไทยมาก จุดที่ต้องระวังคือตำแหน่งของ 就",
+    usage: ["如果……，就……", "如果……的话，就…… ใช้ในภาษาพูด", "ละ 如果 ได้เมื่อมี ……的话"],
+    examples: [
+      { hanzi: "如果明天下雨，我们就不去爬山了。", pinyin: "rúguǒ míngtiān xiàyǔ, wǒmen jiù bú qù páshān le.", thai: "ถ้าพรุ่งนี้ฝนตก พวกเราก็จะไม่ไปปีนเขา" },
+      { hanzi: "如果你有问题，就问老师。", pinyin: "rúguǒ nǐ yǒu wèntí, jiù wèn lǎoshī.", thai: "ถ้าคุณมีคำถาม ก็ถามครู" },
+      { hanzi: "你不舒服的话，就在家休息吧。", pinyin: "nǐ bù shūfu dehuà, jiù zàijiā xiūxi ba.", thai: "ถ้าคุณไม่สบาย ก็พักอยู่บ้านเถอะ" },
+    ], cautions: ["就 อยู่หลังประธาน เช่น 我就去 ไม่พูด 就我去", "ภาษาไทยละคำว่า ‘ถ้า’ ได้บ่อย แต่ภาษาจีนควรมี 如果 หรือ 的话 อย่างน้อยหนึ่งคำ"],
+    exercise: { prompt: "เติมคำ: 如果你想去，我___跟你一起去。", choices: ["就", "才", "还"], answer: "就", explanation: "就 จับคู่กับ 如果 เพื่อบอกผลลัพธ์ของเงื่อนไข" },
+  },
+  {
+    // 【三07】
+    title: "谁都 / 什么都 / 哪儿都 — ใครก็ อะไรก็ ที่ไหนก็", formula: "คำถาม + 都 / 也 + ภาคแสดง หรือ 想 + กริยา + 什么 + 就 + กริยา + 什么",
+    explanation: "คำถามอย่าง 谁 什么 哪儿 ไม่ได้ใช้ถามเสมอไป เมื่อตามด้วย 都 หรือ 也 จะแปลว่า ‘ใครก็ / อะไรก็ / ที่ไหนก็’ และเมื่อใช้คำเดิมซ้ำสองครั้ง จะแปลว่า ‘อยาก...อะไรก็...อันนั้น’",
+    usage: ["谁都 = ใคร ๆ ก็", "什么都不 / 什么也不 = อะไรก็ไม่", "想吃什么就吃什么 = อยากกินอะไรก็กิน"],
+    examples: [
+      { hanzi: "这件事谁都知道。", pinyin: "zhè jiàn shì shéi dōu zhīdào.", thai: "เรื่องนี้ใคร ๆ ก็รู้" },
+      { hanzi: "我今天哪儿也不想去。", pinyin: "wǒ jīntiān nǎr yě bù xiǎng qù.", thai: "วันนี้ฉันไม่อยากไปไหนเลย" },
+      { hanzi: "你想吃什么就吃什么。", pinyin: "nǐ xiǎng chī shénme jiù chī shénme.", thai: "คุณอยากกินอะไรก็กินได้เลย" },
+    ], cautions: ["คำถามต้องอยู่หน้า 都 / 也 เช่น 我什么都吃 ไม่พูด 我都吃什么", "ประโยคแบบนี้ไม่ใช่คำถาม จึงไม่ลงท้ายด้วย 吗 หรือเครื่องหมายคำถาม"],
+    exercise: { prompt: "เติมคำ: 他很有名，___都认识他。 (เขาดังมาก ใคร ๆ ก็รู้จัก)", choices: ["谁", "哪儿", "怎么"], answer: "谁", explanation: "พูดถึงคน จึงใช้ 谁都 = ใคร ๆ ก็" },
+  },
+  {
+    // 【三48】
+    title: "听得懂 / 听不懂 — ทำได้หรือทำไม่ได้ผล", formula: "กริยา + 得 / 不 + คำบอกผลหรือทิศทาง",
+    explanation: "แทรก 得 (de) หรือ 不 (bu) ไว้ระหว่างกริยากับคำบอกผล เพื่อบอกว่าทำแล้วจะได้ผลหรือไม่ เช่น 听懂 คือ ‘ฟังเข้าใจ’ ส่วน 听不懂 คือ ‘ฟังไม่เข้าใจ’ ลำดับคำของรูปปฏิเสธตรงกับภาษาไทย",
+    usage: ["ทำได้: 看得见 = มองเห็น", "ทำไม่ได้: 看不见 = มองไม่เห็น", "คำถาม: 看得见吗？ หรือ 看得见看不见？"],
+    examples: [
+      { hanzi: "老师说的话我听得懂。", pinyin: "lǎoshī shuō de huà wǒ tīng de dǒng.", thai: "ที่ครูพูดฉันฟังเข้าใจ" },
+      { hanzi: "字太小了，我看不清楚。", pinyin: "zì tài xiǎo le, wǒ kàn bu qīngchu.", thai: "ตัวหนังสือเล็กเกินไป ฉันมองไม่ชัด" },
+      { hanzi: "这么多菜，我们吃得完吗？", pinyin: "zhème duō cài, wǒmen chī de wán ma?", thai: "กับข้าวเยอะขนาดนี้ พวกเราจะกินหมดไหม" },
+    ], cautions: ["ถ้าห้ามหรือไม่อนุญาตใช้ 不能 เช่น 不能进去 (ห้ามเข้า) ต่างจาก 进不去 (เข้าไปไม่ได้เพราะมีอุปสรรค)", "ต่างจาก 得 ที่ใช้ประเมิน: 写得好 อาจแปลว่า ‘เขียนได้ดี’ หรือ ‘สามารถเขียนให้ดีได้’ ต้องดูบริบท"],
+    exercise: { prompt: "เติมคำ: 山太高了，我爬___上去。 (ฉันปีนขึ้นไปไม่ไหว)", choices: ["不", "没", "别"], answer: "不", explanation: "แทรก 不 ระหว่าง 爬 กับ 上去 เพื่อบอกว่าทำไม่ได้" },
+  },
+  {
+    // 【三57】
+    title: "让 / 叫 / 请 / 派 — ให้ใครทำอะไร", formula: "ประธาน + 让 / 叫 / 请 / 派 + คน + กริยา",
+    explanation: "คนที่อยู่กลางประโยคเป็นทั้งผู้ถูกสั่งและผู้ลงมือทำ เช่น 妈妈让我睡觉 แม่เป็นคนสั่ง แต่คนที่นอนคือฉัน ลำดับคำตรงกับ ‘แม่ให้ฉันนอน’ ในภาษาไทย",
+    usage: ["让 / 叫 = ให้, บอกให้", "请 = เชิญ, ขอให้ (สุภาพ)", "派 = ส่งไปทำงาน มักใช้กับบริษัทหรือหัวหน้า"],
+    examples: [
+      { hanzi: "妈妈让我早一点儿睡觉。", pinyin: "māma ràng wǒ zǎo yìdiǎnr shuìjiào.", thai: "แม่ให้ฉันนอนเร็วขึ้นหน่อย" },
+      { hanzi: "公司派他去上海工作。", pinyin: "gōngsī pài tā qù Shànghǎi gōngzuò.", thai: "บริษัทส่งเขาไปทำงานที่เซี่ยงไฮ้" },
+      { hanzi: "医生不让爸爸喝酒。", pinyin: "yīshēng bú ràng bàba hē jiǔ.", thai: "หมอไม่ให้พ่อดื่มเหล้า" },
+    ], cautions: ["คำปฏิเสธ 不 / 没 วางหน้า 让 ไม่ใช่หน้ากริยาตัวหลัง", "‘ให้’ ที่แปลว่ามอบของใช้ 给 ส่วน ‘ให้’ ที่แปลว่าสั่งหรืออนุญาตใช้ 让"],
+    exercise: { prompt: "เลือกประโยคที่ถูกต้อง: ‘ครูให้พวกเราอ่านบทเรียน’", choices: ["老师让我们读课文。", "老师给我们读课文。", "老师我们让读课文。"], answer: "老师让我们读课文。", explanation: "让 + คน + กริยา = ให้ใครทำอะไร ส่วน 给我们读 จะแปลว่าครูอ่านให้พวกเราฟัง" },
+  },
+  {
+    // 【三70】
+    title: "只有……才…… — ต้อง...เท่านั้นจึงจะ...", formula: "只有 + เงื่อนไขที่จำเป็น，(ประธาน) + 才 + ผลลัพธ์",
+    explanation: "只有 (zhǐyǒu) บอกเงื่อนไขเดียวที่จำเป็น ถ้าไม่มีเงื่อนไขนี้ผลลัพธ์จะไม่เกิดขึ้น และใช้ 才 (cái) แปลว่า ‘จึงจะ / ถึงจะ’ ในส่วนผลลัพธ์",
+    usage: ["只有 + กริยาวลี，才能……", "只有 + เวลา + ประธาน + 才……", "才 อยู่หลังประธานและหน้ากริยา"],
+    examples: [
+      { hanzi: "只有多练习，才能说得流利。", pinyin: "zhǐyǒu duō liànxí, cáinéng shuō de liúlì.", thai: "ต้องฝึกให้มากเท่านั้น จึงจะพูดได้คล่อง" },
+      { hanzi: "只有大家一起努力，我们才能成功。", pinyin: "zhǐyǒu dàjiā yìqǐ nǔlì, wǒmen cáinéng chénggōng.", thai: "ทุกคนต้องพยายามร่วมกันเท่านั้น เราจึงจะสำเร็จ" },
+      { hanzi: "只有周末我才有时间运动。", pinyin: "zhǐyǒu zhōumò wǒ cái yǒu shíjiān yùndòng.", thai: "มีแค่วันสุดสัปดาห์เท่านั้นที่ฉันถึงจะมีเวลาออกกำลังกาย" },
+    ], cautions: ["อย่าสับสนกับ 只要……就…… (ขอแค่...ก็...) ซึ่งบอกเงื่อนไขที่เพียงพอ แต่ไม่ใช่เงื่อนไขเดียว", "只有 คู่กับ 才 ส่วน 只要 คู่กับ 就"],
+    exercise: { prompt: "เติมคำ: 只有努力学习，___能取得好成绩。", choices: ["才", "就", "都"], answer: "才", explanation: "只有 จับคู่กับ 才 เพื่อบอกเงื่อนไขที่จำเป็น" },
+  },
+  {
+    // 【三38】
+    title: "除了……以外 — นอกจาก / ยกเว้น", formula: "除了 + A（以外），还 / 也…… หรือ 除了 + A（以外），都……",
+    explanation: "除了……以外 มีสองความหมาย ต้องดูคำที่ตามมา ถ้าตามด้วย 还 / 也 แปลว่า ‘นอกจาก A แล้วยัง...’ (รวม A ด้วย) ถ้าตามด้วย 都 แปลว่า ‘ยกเว้น A ทุก...’ (ไม่รวม A)",
+    usage: ["รวม A: 除了……以外，还 / 也……", "ไม่รวม A: 除了……以外，都……", "ละ 以外 ได้"],
+    examples: [
+      { hanzi: "除了汉语以外，他还会说英语。", pinyin: "chúle Hànyǔ yǐwài, tā hái huì shuō Yīngyǔ.", thai: "นอกจากภาษาจีนแล้ว เขายังพูดภาษาอังกฤษได้ด้วย" },
+      { hanzi: "除了小王以外，大家都到了。", pinyin: "chúle Xiǎo Wáng yǐwài, dàjiā dōu dào le.", thai: "ยกเว้นเสี่ยวหวัง ทุกคนมาถึงแล้ว" },
+      { hanzi: "除了星期天，我每天都上班。", pinyin: "chúle xīngqītiān, wǒ měi tiān dōu shàngbān.", thai: "ยกเว้นวันอาทิตย์ ฉันทำงานทุกวัน" },
+    ], cautions: ["คำว่า 还 หรือ 都 เป็นตัวตัดสินความหมาย จึงห้ามละ", "还 / 都 อยู่หลังประธาน"],
+    exercise: { prompt: "เติมคำ: 除了他以外，我们___去过长城。 (ยกเว้นเขา พวกเราทุกคนเคยไป)", choices: ["都", "还", "才"], answer: "都", explanation: "ความหมาย ‘ยกเว้น’ ใช้คู่กับ 都" },
+  },
+  {
+    // 【三54】
+    title: "把 (1) — เอาของไปไว้ที่ไหน หรือให้ใคร", formula: "ประธาน + 把 + กรรม + กริยา + 在 / 到 / 给 + สถานที่ / คน",
+    explanation: "ใช้ 把 (bǎ) ย้ายกรรมมาไว้หน้ากริยา เพื่อเน้นว่าทำอะไรกับสิ่งนั้นจนมันเปลี่ยนที่หรือเปลี่ยนมือ ใกล้เคียงกับ ‘เอา...ไปวางไว้ที่...’ ในภาษาไทย",
+    usage: ["กริยา + 在 + สถานที่ เช่น 放在桌子上", "กริยา + 到 + สถานที่ เช่น 搬到楼上", "กริยา + 给 + คน เช่น 交给老师"],
+    examples: [
+      { hanzi: "她把手机放在桌子上了。", pinyin: "tā bǎ shǒujī fàng zài zhuōzi shàng le.", thai: "เธอวางโทรศัพท์ไว้บนโต๊ะแล้ว" },
+      { hanzi: "请把这些书搬到楼上去。", pinyin: "qǐng bǎ zhèxiē shū bān dào lóushàng qù.", thai: "กรุณาขนหนังสือพวกนี้ขึ้นไปชั้นบน" },
+      { hanzi: "我把礼物送给老师了。", pinyin: "wǒ bǎ lǐwù sònggěi lǎoshī le.", thai: "ฉันมอบของขวัญให้ครูแล้ว" },
+    ], cautions: ["กรรมหลัง 把 ต้องเป็นสิ่งที่ผู้พูดและผู้ฟังรู้ว่าคืออันไหน", "不 / 没 / 想 / 要 ต้องอยู่หน้า 把 เช่น 我没把书放在这儿"],
+    exercise: { prompt: "เติมคำ: 请你___护照交给我。", choices: ["把", "被", "比"], answer: "把", explanation: "ย้ายกรรม 护照 มาหน้ากริยา 交给 ด้วย 把" },
+  },
+  {
+    // 【三54】
+    title: "把 (2) — ทำสิ่งนั้นจนเกิดผล", formula: "ประธาน + 把 + กรรม + กริยา + คำบอกผล / ทิศทาง",
+    explanation: "นอกจากเปลี่ยนที่แล้ว 把 ยังใช้บอกว่าทำกับสิ่งนั้นจนเกิดผล เช่น เสร็จ ปิด หรือหยิบออกมา หลังกริยาจึงต้องมีส่วนเสริมที่เรียนไปในบทที่ 8 และ 9 เสมอ",
+    usage: ["บอกผล: 把作业写完", "บอกทิศทาง: 把书拿出来", "บอกสภาพ: 把房间整理得很干净"],
+    examples: [
+      { hanzi: "我把作业写完了。", pinyin: "wǒ bǎ zuòyè xiě wán le.", thai: "ฉันทำการบ้านเสร็จแล้ว" },
+      { hanzi: "请把门关上。", pinyin: "qǐng bǎ mén guānshàng.", thai: "กรุณาปิดประตู" },
+      { hanzi: "他把护照拿出来了。", pinyin: "tā bǎ hùzhào ná chūlái le.", thai: "เขาหยิบพาสปอร์ตออกมาแล้ว" },
+    ], cautions: ["ห้ามใช้กริยาเดี่ยว ๆ ท้ายประโยค เช่น ไม่พูด 我把作业写", "ไม่ใช้กับกริยาที่ไม่กระทบกรรม เช่น 有 是 知道 喜欢 และไม่ใช้กับรูป 得 / 不 เช่น 写得完 写不完"],
+    exercise: { prompt: "เลือกประโยคที่ถูกต้อง: ‘ฉันยังทำการบ้านไม่เสร็จ’", choices: ["我没把作业写完。", "我把作业没写完。", "我把作业不写。"], answer: "我没把作业写完。", explanation: "คำปฏิเสธ 没 ต้องอยู่หน้า 把 และหลังกริยามีคำบอกผล 完" },
+  },
+  {
+    // 【三55】
+    title: "被 — ถูก / โดน", formula: "ผู้ถูกกระทำ + 被 (+ ผู้กระทำ) + กริยา + ส่วนเสริม / 了",
+    explanation: "被 (bèi) ใช้เมื่อประธานเป็นฝ่ายถูกกระทำ คล้าย ‘ถูก / โดน’ ในภาษาไทย มักใช้กับเรื่องที่ไม่ดีหรือไม่ได้ตั้งใจ และละผู้กระทำได้เมื่อไม่รู้หรือไม่สำคัญ",
+    usage: ["มีผู้กระทำ: 被弟弟骑走了", "ไม่มีผู้กระทำ: 被借走了", "ภาษาพูดใช้ 叫 หรือ 让 แทน 被 ได้ แต่ต้องมีผู้กระทำ"],
+    examples: [
+      { hanzi: "我的自行车被弟弟骑走了。", pinyin: "wǒ de zìxíngchē bèi dìdi qí zǒu le.", thai: "จักรยานของฉันถูกน้องชายขี่ไปแล้ว" },
+      { hanzi: "他又被老师批评了。", pinyin: "tā yòu bèi lǎoshī pīpíng le.", thai: "เขาถูกครูตำหนิอีกแล้ว" },
+      { hanzi: "那本书已经被借走了。", pinyin: "nà běn shū yǐjīng bèi jiè zǒu le.", thai: "หนังสือเล่มนั้นถูกยืมไปแล้ว" },
+    ], cautions: ["คำปฏิเสธ 没 วางหน้า 被 เช่น 没被发现", "ถ้าไม่ได้เน้นว่าถูกกระทำ ภาษาจีนมักไม่ใช้ 被 เช่น 作业写完了 (การบ้านเสร็จแล้ว)"],
+    exercise: { prompt: "เติมคำ: 我的手机___他弄坏了。 (โทรศัพท์ของฉันถูกเขาทำพัง)", choices: ["被", "把", "比"], answer: "被", explanation: "โทรศัพท์เป็นฝ่ายถูกกระทำ จึงใช้ 被 ถ้าใช้ 把 ประธานต้องเป็นคนทำ เช่น 他把我的手机弄坏了" },
+  },
+  {
+    // 【三66】
+    title: "不仅 / 不光……，还 / 而且…… — ไม่เพียง...แต่ยัง...", formula: "ประธาน + 不仅 / 不光 + A，还 / 而且 + B",
+    explanation: "ใช้เพิ่มข้อมูลที่หนักแน่นกว่าในส่วนหลัง คล้าย 不但……而且…… ที่พบในระดับ 2 โดย 不仅 (bùjǐn) ใช้ได้ทั้งภาษาพูดและเขียน ส่วน 不光 (bùguāng) เป็นภาษาพูดมากกว่า",
+    usage: ["ประธานเดียวกัน: ประธานอยู่หน้า 不仅", "คนละประธาน: 不仅 อยู่หน้าประธานตัวแรก", "而且 ขึ้นต้นส่วนหลัง ส่วน 还 / 也 อยู่หลังประธาน"],
+    examples: [
+      { hanzi: "他不仅会说汉语，还会写汉字。", pinyin: "tā bùjǐn huì shuō Hànyǔ, hái huì xiě Hànzì.", thai: "เขาไม่เพียงพูดภาษาจีนได้ แต่ยังเขียนอักษรจีนได้ด้วย" },
+      { hanzi: "这家饭馆不仅菜好吃，而且价格也不贵。", pinyin: "zhè jiā fànguǎn bùjǐn cài hǎochī, érqiě jiàgé yě bú guì.", thai: "ร้านนี้ไม่เพียงอาหารอร่อย แต่ราคาก็ไม่แพงด้วย" },
+      { hanzi: "不光孩子喜欢这个节目，大人也喜欢。", pinyin: "bùguāng háizi xǐhuan zhè ge jiémù, dàrén yě xǐhuan.", thai: "ไม่ใช่แค่เด็กที่ชอบรายการนี้ ผู้ใหญ่ก็ชอบเหมือนกัน" },
+    ], cautions: ["ส่วนหลังต้องมี 还 / 也 / 而且 มารับ ไม่จบแค่ 不仅", "ถ้าคนละประธาน ใช้ 也 หลังประธานตัวที่สอง เช่น 不光他去，我也去"],
+    exercise: { prompt: "เติมคำ: 她不仅会唱歌，___会跳舞。", choices: ["还", "才", "就"], answer: "还", explanation: "不仅 จับคู่กับ 还 เพื่อเพิ่มความสามารถอีกอย่าง" },
+  },
+];
+
+const grammarBank = [...levelOneGrammar, ...levelTwoAndThreeGrammar];
+
+// บทสนทนาประจำบท เรียงตามบทที่ 1–20 ใช้คำศัพท์ไม่เกินระดับของบทนั้น
+const dialogues: DialogueLine[][] = [
+  // บทที่ 1
+  [
+    { speaker: "A", hanzi: "你好！你是新同学吗？", pinyin: "nǐ hǎo! nǐ shì xīn tóngxué ma?", thai: "สวัสดี คุณเป็นเพื่อนร่วมชั้นคนใหม่ใช่ไหม" },
+    { speaker: "B", hanzi: "是，我叫小明。你也是学生吗？", pinyin: "shì, wǒ jiào Xiǎomíng. nǐ yě shì xuésheng ma?", thai: "ใช่ ฉันชื่อเสี่ยวหมิง คุณก็เป็นนักเรียนเหมือนกันไหม" },
+    { speaker: "A", hanzi: "不是，我是老师。", pinyin: "bú shì, wǒ shì lǎoshī.", thai: "ไม่ใช่ ฉันเป็นครู" },
+    { speaker: "B", hanzi: "老师好！认识您很高兴。", pinyin: "lǎoshī hǎo! rènshi nín hěn gāoxìng.", thai: "สวัสดีครับคุณครู ยินดีที่ได้รู้จัก" },
+  ],
+  // บทที่ 2
+  [
+    { speaker: "A", hanzi: "你好，我要买包子。", pinyin: "nǐ hǎo, wǒ yào mǎi bāozi.", thai: "สวัสดี ฉันจะซื้อซาลาเปา" },
+    { speaker: "B", hanzi: "你要几个？", pinyin: "nǐ yào jǐ ge?", thai: "คุณเอากี่ลูก" },
+    { speaker: "A", hanzi: "我要四个，多少钱？", pinyin: "wǒ yào sì ge, duōshao qián?", thai: "ฉันเอาสี่ลูก ราคาเท่าไร" },
+    { speaker: "B", hanzi: "八块钱。", pinyin: "bā kuài qián.", thai: "แปดหยวน" },
+    { speaker: "A", hanzi: "给你十块。", pinyin: "gěi nǐ shí kuài.", thai: "นี่สิบหยวน" },
+    { speaker: "B", hanzi: "好，找你两块。", pinyin: "hǎo, zhǎo nǐ liǎng kuài.", thai: "ได้ ทอนให้คุณสองหยวน" },
+  ],
+  // บทที่ 3
+  [
+    { speaker: "A", hanzi: "这是谁的书包？", pinyin: "zhè shì shéi de shūbāo?", thai: "นี่กระเป๋านักเรียนของใคร" },
+    { speaker: "B", hanzi: "不是我的，是我妹妹的。", pinyin: "bú shì wǒ de, shì wǒ mèimei de.", thai: "ไม่ใช่ของฉัน เป็นของน้องสาวฉัน" },
+    { speaker: "A", hanzi: "里边有很多书，真重！", pinyin: "lǐbiān yǒu hěn duō shū, zhēn zhòng!", thai: "ข้างในมีหนังสือเยอะมาก หนักจริง ๆ" },
+    { speaker: "B", hanzi: "那些都是她的课本。", pinyin: "nàxiē dōu shì tā de kèběn.", thai: "พวกนั้นเป็นหนังสือเรียนของเธอทั้งหมด" },
+    { speaker: "A", hanzi: "她在哪儿？", pinyin: "tā zài nǎr?", thai: "เธออยู่ที่ไหน" },
+    { speaker: "B", hanzi: "她在图书馆，我去找她。", pinyin: "tā zài túshūguǎn, wǒ qù zhǎo tā.", thai: "เธออยู่ที่ห้องสมุด ฉันจะไปหาเธอ" },
+  ],
+  // บทที่ 4
+  [
+    { speaker: "A", hanzi: "你明天几点上课？", pinyin: "nǐ míngtiān jǐ diǎn shàngkè?", thai: "พรุ่งนี้คุณเข้าเรียนกี่โมง" },
+    { speaker: "B", hanzi: "我上午九点上课，十一点下课。", pinyin: "wǒ shàngwǔ jiǔ diǎn shàngkè, shíyī diǎn xiàkè.", thai: "ฉันเข้าเรียนเก้าโมงเช้า เลิกสิบเอ็ดโมง" },
+    { speaker: "A", hanzi: "下午呢？", pinyin: "xiàwǔ ne?", thai: "แล้วช่วงบ่ายล่ะ" },
+    { speaker: "B", hanzi: "下午我没有课。", pinyin: "xiàwǔ wǒ méiyǒu kè.", thai: "ช่วงบ่ายฉันไม่มีเรียน" },
+    { speaker: "A", hanzi: "那我们下午两点去看电影吧。", pinyin: "nà wǒmen xiàwǔ liǎng diǎn qù kàn diànyǐng ba.", thai: "งั้นเราไปดูหนังกันตอนบ่ายสองเถอะ" },
+    { speaker: "B", hanzi: "好，明天见！", pinyin: "hǎo, míngtiān jiàn!", thai: "ได้ พรุ่งนี้เจอกัน" },
+  ],
+  // บทที่ 5
+  [
+    { speaker: "A", hanzi: "你去过中国吗？", pinyin: "nǐ qù guo Zhōngguó ma?", thai: "คุณเคยไปจีนไหม" },
+    { speaker: "B", hanzi: "去过，我前年去过一次北京。", pinyin: "qù guo, wǒ qiánnián qù guo yí cì Běijīng.", thai: "เคย เมื่อสองปีก่อนฉันเคยไปปักกิ่งครั้งหนึ่ง" },
+    { speaker: "A", hanzi: "你吃过北京的饺子吗？", pinyin: "nǐ chī guo Běijīng de jiǎozi ma?", thai: "คุณเคยกินเกี๊ยวของปักกิ่งไหม" },
+    { speaker: "B", hanzi: "吃过，我还学过怎么做呢。", pinyin: "chī guo, wǒ hái xué guo zěnme zuò ne.", thai: "เคย ฉันยังเคยเรียนวิธีทำด้วยนะ" },
+    { speaker: "A", hanzi: "太好了！我没做过，你能教我吗？", pinyin: "tài hǎo le! wǒ méi zuò guo, nǐ néng jiāo wǒ ma?", thai: "เยี่ยมเลย ฉันไม่เคยทำ คุณสอนฉันได้ไหม" },
+    { speaker: "B", hanzi: "没问题，周末来我家吧。", pinyin: "méi wèntí, zhōumò lái wǒ jiā ba.", thai: "ไม่มีปัญหา สุดสัปดาห์มาบ้านฉันสิ" },
+  ],
+  // บทที่ 6
+  [
+    { speaker: "A", hanzi: "这两件大衣，你喜欢哪件？", pinyin: "zhè liǎng jiàn dàyī, nǐ xǐhuan nǎ jiàn?", thai: "เสื้อโค้ตสองตัวนี้ คุณชอบตัวไหน" },
+    { speaker: "B", hanzi: "我喜欢蓝色的，蓝色的比黑色的好看。", pinyin: "wǒ xǐhuan lánsè de, lánsè de bǐ hēisè de hǎokàn.", thai: "ฉันชอบตัวสีฟ้า ตัวสีฟ้าสวยกว่าตัวสีดำ" },
+    { speaker: "A", hanzi: "可是蓝色的比黑色的贵一百块。", pinyin: "kěshì lánsè de bǐ hēisè de guì yì bǎi kuài.", thai: "แต่ตัวสีฟ้าแพงกว่าตัวสีดำหนึ่งร้อยหยวนนะ" },
+    { speaker: "B", hanzi: "黑色的大小合适吗？", pinyin: "hēisè de dàxiǎo héshì ma?", thai: "ตัวสีดำขนาดพอดีไหม" },
+    { speaker: "A", hanzi: "合适，也比蓝色的轻一点儿。", pinyin: "héshì, yě bǐ lánsè de qīng yìdiǎnr.", thai: "พอดี แล้วก็เบากว่าตัวสีฟ้านิดหน่อยด้วย" },
+    { speaker: "B", hanzi: "那就买黑色的吧！", pinyin: "nà jiù mǎi hēisè de ba!", thai: "ถ้าอย่างนั้นก็ซื้อตัวสีดำเถอะ" },
+  ],
+  // บทที่ 7
+  [
+    { speaker: "A", hanzi: "你的汉语说得真流利！", pinyin: "nǐ de Hànyǔ shuō de zhēn liúlì!", thai: "คุณพูดภาษาจีนคล่องจริง ๆ" },
+    { speaker: "B", hanzi: "哪里哪里，我说得还不够好。", pinyin: "nǎlǐ nǎlǐ, wǒ shuō de hái búgòu hǎo.", thai: "ไม่หรอก ฉันยังพูดได้ไม่ดีพอ" },
+    { speaker: "A", hanzi: "你学了多久了？", pinyin: "nǐ xué le duōjiǔ le?", thai: "คุณเรียนมานานแค่ไหนแล้ว" },
+    { speaker: "B", hanzi: "学了两年，可是我写汉字写得很慢。", pinyin: "xué le liǎng nián, kěshì wǒ xiě Hànzì xiě de hěn màn.", thai: "เรียนมาสองปีแล้ว แต่ฉันเขียนอักษรจีนช้ามาก" },
+    { speaker: "A", hanzi: "我写得也不快，我们一起练习吧。", pinyin: "wǒ xiě de yě bú kuài, wǒmen yìqǐ liànxí ba.", thai: "ฉันก็เขียนไม่เร็วเหมือนกัน เรามาฝึกด้วยกันเถอะ" },
+    { speaker: "B", hanzi: "好啊！", pinyin: "hǎo a!", thai: "ดีเลย" },
+  ],
+  // บทที่ 8
+  [
+    { speaker: "A", hanzi: "你找到护照了吗？", pinyin: "nǐ zhǎodào hùzhào le ma?", thai: "คุณหาพาสปอร์ตเจอหรือยัง" },
+    { speaker: "B", hanzi: "没找到，房间里都找过了。", pinyin: "méi zhǎodào, fángjiān lǐ dōu zhǎo guo le.", thai: "ยังหาไม่เจอ หาในห้องจนทั่วแล้ว" },
+    { speaker: "A", hanzi: "你看，桌子下边那个是什么？", pinyin: "nǐ kàn, zhuōzi xiàbiān nà ge shì shénme?", thai: "ดูสิ ใต้โต๊ะนั่นอะไร" },
+    { speaker: "B", hanzi: "啊，找到了！太好了！", pinyin: "a, zhǎodào le! tài hǎo le!", thai: "อ๊ะ เจอแล้ว ดีจังเลย" },
+    { speaker: "A", hanzi: "别的东西都准备好了吗？", pinyin: "biéde dōngxi dōu zhǔnbèi hǎo le ma?", thai: "ของอย่างอื่นเตรียมเรียบร้อยหมดแล้วใช่ไหม" },
+    { speaker: "B", hanzi: "都准备好了，我们出发吧。", pinyin: "dōu zhǔnbèi hǎo le, wǒmen chūfā ba.", thai: "เตรียมเรียบร้อยหมดแล้ว ออกเดินทางกันเถอะ" },
+  ],
+  // บทที่ 9
+  [
+    { speaker: "A", hanzi: "喂，你在哪儿？", pinyin: "wèi, nǐ zài nǎr?", thai: "ฮัลโหล คุณอยู่ที่ไหน" },
+    { speaker: "B", hanzi: "我在办公室，你进来吧！", pinyin: "wǒ zài bàngōngshì, nǐ jìnlái ba!", thai: "ฉันอยู่ในห้องทำงาน คุณเข้ามาสิ" },
+    { speaker: "A", hanzi: "我不进去了，我给你带来了你的笔记本。", pinyin: "wǒ bú jìnqù le, wǒ gěi nǐ dàilái le nǐ de bǐjìběn.", thai: "ฉันไม่เข้าไปนะ ฉันเอาสมุดจดของคุณมาให้" },
+    { speaker: "B", hanzi: "真的？我马上出去拿。", pinyin: "zhēnde? wǒ mǎshàng chūqù ná.", thai: "จริงหรือ เดี๋ยวฉันออกไปเอาเลย" },
+    { speaker: "A", hanzi: "别急，我在门口等你。", pinyin: "bié jí, wǒ zài ménkǒu děng nǐ.", thai: "ไม่ต้องรีบ ฉันรอคุณอยู่ที่หน้าประตู" },
+    { speaker: "B", hanzi: "谢谢你！", pinyin: "xièxiè nǐ!", thai: "ขอบคุณนะ" },
+  ],
+  // บทที่ 10
+  [
+    { speaker: "A", hanzi: "好久不见！你是什么时候回来的？", pinyin: "hǎojiǔ bú jiàn! nǐ shì shénme shíhou huílái de?", thai: "ไม่เจอกันนานเลย คุณกลับมาเมื่อไร" },
+    { speaker: "B", hanzi: "我是昨天晚上回来的。", pinyin: "wǒ shì zuótiān wǎnshang huílái de.", thai: "ฉันกลับมาเมื่อคืนนี้" },
+    { speaker: "A", hanzi: "你是坐飞机回来的吗？", pinyin: "nǐ shì zuò fēijī huílái de ma?", thai: "คุณนั่งเครื่องบินกลับมาหรือ" },
+    { speaker: "B", hanzi: "不是，我是坐火车回来的。", pinyin: "bú shì, wǒ shì zuò huǒchē huílái de.", thai: "เปล่า ฉันนั่งรถไฟกลับมา" },
+    { speaker: "A", hanzi: "你是一个人去旅行的吗？", pinyin: "nǐ shì yí ge rén qù lǚxíng de ma?", thai: "คุณไปเที่ยวคนเดียวหรือ" },
+    { speaker: "B", hanzi: "不是，我是跟姐姐一起去的。", pinyin: "bú shì, wǒ shì gēn jiějie yìqǐ qù de.", thai: "เปล่า ฉันไปกับพี่สาว" },
+  ],
+  // บทที่ 11
+  [
+    { speaker: "A", hanzi: "周末你有什么打算？", pinyin: "zhōumò nǐ yǒu shénme dǎsuàn?", thai: "สุดสัปดาห์คุณมีแผนอะไร" },
+    { speaker: "B", hanzi: "如果天气好，我就去海边。", pinyin: "rúguǒ tiānqì hǎo, wǒ jiù qù hǎibiān.", thai: "ถ้าอากาศดี ฉันก็จะไปทะเล" },
+    { speaker: "A", hanzi: "如果下雨呢？", pinyin: "rúguǒ xiàyǔ ne?", thai: "แล้วถ้าฝนตกล่ะ" },
+    { speaker: "B", hanzi: "如果下雨，我就在家看电影。", pinyin: "rúguǒ xiàyǔ, wǒ jiù zàijiā kàn diànyǐng.", thai: "ถ้าฝนตก ฉันก็จะดูหนังอยู่บ้าน" },
+    { speaker: "A", hanzi: "如果我也想去海边，你能带我去吗？", pinyin: "rúguǒ wǒ yě xiǎng qù hǎibiān, nǐ néng dài wǒ qù ma?", thai: "ถ้าฉันอยากไปทะเลด้วย คุณพาฉันไปได้ไหม" },
+    { speaker: "B", hanzi: "没问题！你早上九点来我家吧。", pinyin: "méi wèntí! nǐ zǎoshang jiǔ diǎn lái wǒ jiā ba.", thai: "ไม่มีปัญหา เก้าโมงเช้ามาที่บ้านฉันนะ" },
+  ],
+  // บทที่ 12
+  [
+    { speaker: "A", hanzi: "今天我请客，你想吃什么就点什么。", pinyin: "jīntiān wǒ qǐngkè, nǐ xiǎng chī shénme jiù diǎn shénme.", thai: "วันนี้ฉันเลี้ยง คุณอยากกินอะไรก็สั่งเลย" },
+    { speaker: "B", hanzi: "谢谢！我什么都爱吃，你决定吧。", pinyin: "xièxiè! wǒ shénme dōu ài chī, nǐ juédìng ba.", thai: "ขอบคุณ ฉันชอบกินทุกอย่าง คุณตัดสินใจเถอะ" },
+    { speaker: "A", hanzi: "那来一条鱼，怎么样？", pinyin: "nà lái yì tiáo yú, zěnmeyàng?", thai: "งั้นเอาปลามาตัวหนึ่งดีไหม" },
+    { speaker: "B", hanzi: "好啊。吃完饭，你想去哪儿？", pinyin: "hǎo a. chī wán fàn, nǐ xiǎng qù nǎr?", thai: "ดีเลย กินข้าวเสร็จแล้วคุณอยากไปไหน" },
+    { speaker: "A", hanzi: "我哪儿都不想去，只想在家休息。", pinyin: "wǒ nǎr dōu bù xiǎng qù, zhǐ xiǎng zàijiā xiūxi.", thai: "ฉันไม่อยากไปไหนเลย อยากพักอยู่บ้านอย่างเดียว" },
+    { speaker: "B", hanzi: "行，那我们回家看电视剧吧。", pinyin: "xíng, nà wǒmen huíjiā kàn diànshìjù ba.", thai: "ได้ งั้นเรากลับบ้านไปดูละครกันเถอะ" },
+  ],
+  // บทที่ 13
+  [
+    { speaker: "A", hanzi: "你看得见前面的牌子吗？", pinyin: "nǐ kàn de jiàn qiánmiàn de páizi ma?", thai: "คุณมองเห็นป้ายข้างหน้าไหม" },
+    { speaker: "B", hanzi: "看得见，可是看不清楚上面的字。", pinyin: "kàn de jiàn, kěshì kàn bu qīngchu shàngmiàn de zì.", thai: "มองเห็น แต่มองตัวหนังสือบนนั้นไม่ชัด" },
+    { speaker: "A", hanzi: "上面写着：图书馆八点关门。", pinyin: "shàngmiàn xiě zhe: túshūguǎn bā diǎn guān mén.", thai: "บนนั้นเขียนว่า ห้องสมุดปิดสองทุ่ม" },
+    { speaker: "B", hanzi: "现在七点半，我们八点前走得到吗？", pinyin: "xiànzài qī diǎn bàn, wǒmen bā diǎn qián zǒu de dào ma?", thai: "ตอนนี้ทุ่มครึ่ง เราจะเดินถึงก่อนสองทุ่มไหม" },
+    { speaker: "A", hanzi: "走得到，从这儿走路只要十分钟。", pinyin: "zǒu de dào, cóng zhèr zǒulù zhǐyào shí fēnzhōng.", thai: "เดินถึง จากที่นี่เดินแค่สิบนาที" },
+    { speaker: "B", hanzi: "好，那快走吧！", pinyin: "hǎo, nà kuài zǒu ba!", thai: "ดี งั้นรีบไปเถอะ" },
+  ],
+  // บทที่ 14
+  [
+    { speaker: "A", hanzi: "小李，经理请你去一下儿他的办公室。", pinyin: "Xiǎo Lǐ, jīnglǐ qǐng nǐ qù yíxiàr tā de bàngōngshì.", thai: "เสี่ยวหลี่ ผู้จัดการเชิญคุณไปที่ห้องทำงานหน่อย" },
+    { speaker: "B", hanzi: "好的。你知道是什么事吗？", pinyin: "hǎo de. nǐ zhīdào shì shénme shì ma?", thai: "ได้ คุณรู้ไหมว่าเรื่องอะไร" },
+    { speaker: "A", hanzi: "公司想派你去上海工作半年。", pinyin: "gōngsī xiǎng pài nǐ qù Shànghǎi gōngzuò bànnián.", thai: "บริษัทอยากส่งคุณไปทำงานที่เซี่ยงไฮ้ครึ่งปี" },
+    { speaker: "B", hanzi: "真的吗？我得先跟家人商量一下儿。", pinyin: "zhēnde ma? wǒ děi xiān gēn jiārén shāngliang yíxiàr.", thai: "จริงหรือ ฉันต้องปรึกษากับครอบครัวก่อน" },
+    { speaker: "A", hanzi: "别急，经理让你下周再回答。", pinyin: "bié jí, jīnglǐ ràng nǐ xiàzhōu zài huídá.", thai: "ไม่ต้องรีบ ผู้จัดการให้คุณตอบสัปดาห์หน้า" },
+    { speaker: "B", hanzi: "好，谢谢你告诉我。", pinyin: "hǎo, xièxiè nǐ gàosu wǒ.", thai: "โอเค ขอบคุณที่บอกฉัน" },
+  ],
+  // บทที่ 15
+  [
+    { speaker: "A", hanzi: "我学了很久，汉语水平还是没有提高。", pinyin: "wǒ xué le hěn jiǔ, Hànyǔ shuǐpíng háishì méiyǒu tígāo.", thai: "ฉันเรียนมานานแล้ว แต่ระดับภาษาจีนก็ยังไม่ดีขึ้น" },
+    { speaker: "B", hanzi: "你平时怎么学习？", pinyin: "nǐ píngshí zěnme xuéxí?", thai: "ปกติคุณเรียนอย่างไร" },
+    { speaker: "A", hanzi: "我常常看书，但是很少说。", pinyin: "wǒ chángcháng kàn shū, dànshì hěn shǎo shuō.", thai: "ฉันอ่านหนังสือบ่อย แต่ไม่ค่อยได้พูด" },
+    { speaker: "B", hanzi: "只有多说，才能说得流利。", pinyin: "zhǐyǒu duō shuō, cáinéng shuō de liúlì.", thai: "ต้องพูดให้มากเท่านั้น จึงจะพูดได้คล่อง" },
+    { speaker: "A", hanzi: "可是我怕说错。", pinyin: "kěshì wǒ pà shuō cuò.", thai: "แต่ฉันกลัวพูดผิด" },
+    { speaker: "B", hanzi: "没关系，说错了才知道怎么改。", pinyin: "méiguānxi, shuō cuò le cái zhīdào zěnme gǎi.", thai: "ไม่เป็นไร พูดผิดแล้วถึงจะรู้ว่าต้องแก้อย่างไร" },
+  ],
+  // บทที่ 16
+  [
+    { speaker: "A", hanzi: "你的爱好是什么？", pinyin: "nǐ de àihào shì shénme?", thai: "งานอดิเรกของคุณคืออะไร" },
+    { speaker: "B", hanzi: "除了跑步以外，我还喜欢游泳。", pinyin: "chúle pǎobù yǐwài, wǒ hái xǐhuan yóuyǒng.", thai: "นอกจากวิ่งแล้ว ฉันยังชอบว่ายน้ำด้วย" },
+    { speaker: "A", hanzi: "你每天都运动吗？", pinyin: "nǐ měi tiān dōu yùndòng ma?", thai: "คุณออกกำลังกายทุกวันเลยหรือ" },
+    { speaker: "B", hanzi: "除了星期天以外，我每天都运动。你呢？", pinyin: "chúle xīngqītiān yǐwài, wǒ měi tiān dōu yùndòng. nǐ ne?", thai: "ยกเว้นวันอาทิตย์ ฉันออกกำลังกายทุกวัน แล้วคุณล่ะ" },
+    { speaker: "A", hanzi: "我什么运动都不做。", pinyin: "wǒ shénme yùndòng dōu bú zuò.", thai: "ฉันไม่ออกกำลังกายอะไรเลย" },
+    { speaker: "B", hanzi: "那不行！明天跟我一起去跑步吧。", pinyin: "nà bùxíng! míngtiān gēn wǒ yìqǐ qù pǎobù ba.", thai: "แบบนั้นไม่ได้นะ พรุ่งนี้ไปวิ่งกับฉันเถอะ" },
+  ],
+  // บทที่ 17
+  [
+    { speaker: "A", hanzi: "这张桌子放在哪儿？", pinyin: "zhè zhāng zhuōzi fàng zài nǎr?", thai: "โต๊ะตัวนี้วางไว้ที่ไหน" },
+    { speaker: "B", hanzi: "请把它放在沙发旁边。", pinyin: "qǐng bǎ tā fàng zài shāfā pángbiān.", thai: "กรุณาวางไว้ข้างโซฟา" },
+    { speaker: "A", hanzi: "这些书呢？", pinyin: "zhèxiē shū ne?", thai: "แล้วหนังสือพวกนี้ล่ะ" },
+    { speaker: "B", hanzi: "把书搬到楼上去吧。", pinyin: "bǎ shū bān dào lóushàng qù ba.", thai: "ขนหนังสือขึ้นไปชั้นบนเถอะ" },
+    { speaker: "A", hanzi: "好。这个杯子真漂亮！", pinyin: "hǎo. zhè ge bēizi zhēn piàoliang!", thai: "ได้ แก้วใบนี้สวยจริง ๆ" },
+    { speaker: "B", hanzi: "那是朋友送的，请把它交给我。", pinyin: "nà shì péngyou sòng de, qǐng bǎ tā jiāogěi wǒ.", thai: "นั่นเพื่อนให้มา กรุณาส่งให้ฉันนะ" },
+  ],
+  // บทที่ 18
+  [
+    { speaker: "A", hanzi: "客人快到了，我们把房间整理好吧。", pinyin: "kèrén kuài dào le, wǒmen bǎ fángjiān zhěnglǐ hǎo ba.", thai: "แขกใกล้จะถึงแล้ว เราจัดห้องให้เรียบร้อยกันเถอะ" },
+    { speaker: "B", hanzi: "好，我先把衣服洗完。", pinyin: "hǎo, wǒ xiān bǎ yīfu xǐ wán.", thai: "ได้ ฉันขอซักเสื้อผ้าให้เสร็จก่อน" },
+    { speaker: "A", hanzi: "你能不能把空调打开？外面太热了。", pinyin: "nǐ néng bu néng bǎ kōngtiáo dǎkāi? wàimiàn tài rè le.", thai: "คุณเปิดแอร์หน่อยได้ไหม ข้างนอกร้อนมาก" },
+    { speaker: "B", hanzi: "好，打开了。菜都做好了吗？", pinyin: "hǎo, dǎkāi le. cài dōu zuò hǎo le ma?", thai: "ได้ เปิดแล้ว กับข้าวทำเสร็จหมดหรือยัง" },
+    { speaker: "A", hanzi: "做好了，我已经把菜放在桌子上了。", pinyin: "zuò hǎo le, wǒ yǐjīng bǎ cài fàng zài zhuōzi shàng le.", thai: "เสร็จแล้ว ฉันวางกับข้าวไว้บนโต๊ะแล้ว" },
+    { speaker: "B", hanzi: "太好了！我去把门打开。", pinyin: "tài hǎo le! wǒ qù bǎ mén dǎkāi.", thai: "เยี่ยมเลย ฉันไปเปิดประตูนะ" },
+  ],
+  // บทที่ 19
+  [
+    { speaker: "A", hanzi: "你今天怎么走路来上班？", pinyin: "nǐ jīntiān zěnme zǒulù lái shàngbān?", thai: "วันนี้ทำไมคุณเดินมาทำงาน" },
+    { speaker: "B", hanzi: "我的自行车昨天被人骑走了。", pinyin: "wǒ de zìxíngchē zuótiān bèi rén qí zǒu le.", thai: "จักรยานของฉันถูกคนขี่ไปเมื่อวาน" },
+    { speaker: "A", hanzi: "啊！你告诉警察了吗？", pinyin: "a! nǐ gàosu jǐngchá le ma?", thai: "หา คุณแจ้งตำรวจหรือยัง" },
+    { speaker: "B", hanzi: "告诉了，可是现在还没找到。", pinyin: "gàosu le, kěshì xiànzài hái méi zhǎodào.", thai: "แจ้งแล้ว แต่ตอนนี้ยังหาไม่เจอ" },
+    { speaker: "A", hanzi: "别难过，我的车也被弟弟开走了。", pinyin: "bié nánguò, wǒ de chē yě bèi dìdi kāi zǒu le.", thai: "อย่าเสียใจเลย รถของฉันก็ถูกน้องชายขับไปเหมือนกัน" },
+    { speaker: "B", hanzi: "那下班后我们一起走路回家吧！", pinyin: "nà xiàbān hòu wǒmen yìqǐ zǒulù huíjiā ba!", thai: "งั้นหลังเลิกงานเราเดินกลับบ้านด้วยกันเถอะ" },
+  ],
+  // บทที่ 20
+  [
+    { speaker: "A", hanzi: "考试终于结束了！你觉得难不难？", pinyin: "kǎoshì zhōngyú jiéshù le! nǐ juéde nán bu nán?", thai: "สอบเสร็จสักที คุณว่ายากไหม" },
+    { speaker: "B", hanzi: "很难！不仅题很多，而且时间也不够。", pinyin: "hěn nán! bùjǐn tí hěn duō, érqiě shíjiān yě búgòu.", thai: "ยากมาก ไม่เพียงข้อสอบเยอะ แต่เวลาก็ไม่พอด้วย" },
+    { speaker: "A", hanzi: "你把题都做完了吗？", pinyin: "nǐ bǎ tí dōu zuò wán le ma?", thai: "คุณทำข้อสอบครบทุกข้อไหม" },
+    { speaker: "B", hanzi: "做完了，只是有两道题看不懂。", pinyin: "zuò wán le, zhǐshì yǒu liǎng dào tí kàn bu dǒng.", thai: "ทำครบแล้ว เพียงแต่มีสองข้อที่อ่านไม่เข้าใจ" },
+    { speaker: "A", hanzi: "没关系，除了你以外，别人也说很难。", pinyin: "méiguānxi, chúle nǐ yǐwài, biérén yě shuō hěn nán.", thai: "ไม่เป็นไร นอกจากคุณแล้ว คนอื่นก็บอกว่ายากเหมือนกัน" },
+    { speaker: "B", hanzi: "对，我们不仅学了汉语，还交了很多朋友！", pinyin: "duì, wǒmen bùjǐn xué le Hànyǔ, hái jiāo le hěn duō péngyou!", thai: "ใช่ พวกเราไม่เพียงได้เรียนภาษาจีน แต่ยังได้เพื่อนมากมายด้วย" },
+  ],
+];
+
+const exampleSentences = exampleData.sentences;
+const exampleByWordId: Record<string, number> = exampleData.byWordId;
+
 const lessonsPerLevel = { 1: 4, 2: 7, 3: 9 } as const;
 const levelOffsets = { 1: 0, 2: 0, 3: 0 };
 
@@ -308,18 +710,18 @@ export const lessons: Lesson[] = lessonPlan.map(([level, title, subtitle], lesso
     const hanzi = entry.hanzi.split("|")[0];
     const pinyin = entry.pinyin.split("|")[0].trim();
     const thai = entry.thai.split("|")[0].trim();
+    const example = exampleSentences[exampleByWordId[entry.id]];
     return {
       id: entry.id,
       hanzi,
       pinyin,
       thai,
       type: `คำศัพท์ HSK 3.0 ระดับ ${entry.level}`,
-      example: hanzi,
-      examplePinyin: pinyin,
-      exampleThai: thai,
+      example: example.hanzi,
+      examplePinyin: example.pinyin,
+      exampleThai: example.thai,
     };
   });
-  const grammar = grammarBank[lessonIndex];
   return {
     id: lessonIndex + 1,
     title,
@@ -327,8 +729,9 @@ export const lessons: Lesson[] = lessonPlan.map(([level, title, subtitle], lesso
     icon: icons[lessonIndex],
     color: colors[lessonIndex % colors.length],
     words,
-    grammar,
-    dialogue: grammar.examples.map((example, exampleIndex) => ({ speaker: exampleIndex % 2 === 0 ? "A" : "B", ...example })),
+    grammar: grammarBank[lessonIndex],
+    reviewGrammar: (reviewGrammarPlan[lessonIndex] ?? []).map((index) => foundationGrammar[index]),
+    dialogue: dialogues[lessonIndex],
   };
 });
 
