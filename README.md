@@ -29,9 +29,9 @@
 
 รัน `npm run lint` และ `npm run build`
 
-หากต้องการสร้างไฟล์คำศัพท์ใหม่จากรายการต้นทาง ให้รัน `npm run generate:vocabulary` เครื่องมือจะใช้ translation cache ภายในเครื่องเพื่อลดจำนวนคำขอซ้ำ
+> **คำเตือน:** `npm run generate:vocabulary` เขียนทับ `src/data/hsk3-vocabulary.json` ทั้งไฟล์ คำแปลและพินอินที่แก้ไขแล้วจะหายไป
 
-> **คำเตือน:** คำสั่งนี้เขียนทับ `src/data/hsk3-vocabulary.json` ทั้งไฟล์ คำแปลและพินอินที่แก้ไขแล้วจะหายไป
+หากต้องการสร้างไฟล์คำศัพท์ใหม่จากรายการต้นทาง ให้รัน `npm run generate:vocabulary` เครื่องมือจะใช้ translation cache ภายในเครื่องเพื่อลดจำนวนคำขอซ้ำ
 
 ## การบันทึกความคืบหน้า
 
