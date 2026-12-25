@@ -114,7 +114,9 @@ for (const { id, hanzi, level } of vocabulary) {
   const word = displayed(hanzi);
   const key = word.replace(/\d/gu, "");
   const matches = sentences.filter((sentence) => sentence.level <= level && (sentence.words.has(word) || sentence.words.has(key)));
-  const sentence = matches[occurrence] ?? matches[0];
+  const chosen = sentences.find((candidate) => candidate.words.has(id));
+  if (chosen && chosen.level > level) errors.push(`ประโยคยากกว่าระดับของ ${id}: ${chosen.hanzi}`);
+  const sentence = chosen ?? matches[occurrence] ?? matches[0];
   if (!sentence) {
     missing[level].push(word);
     continue;
@@ -123,6 +125,10 @@ for (const { id, hanzi, level } of vocabulary) {
   byWordId[id] = used.indexOf(sentence);
 }
 
+const knownIds = new Set(vocabulary.map(({ id }) => id));
+for (const { words, hanzi } of sentences) {
+  for (const word of words) if (word.startsWith("hsk3-") && !knownIds.has(word)) errors.push(`ไม่พบรหัสคำ ${word}: ${hanzi}`);
+}
 for (const level of [1, 2, 3]) if (missing[level].length) errors.push(`ระดับ ${level} ยังไม่มีประโยค ${missing[level].length} คำ: ${missing[level].join(" ")}`);
 if (errors.length) throw new Error(errors.join("\n"));
 
