@@ -10,6 +10,13 @@ export const metadata: Metadata = {
   description: "เรียนคำศัพท์สะสมระดับ 1–3 แกรมม่า และฝึกสอบ HSK 3.0 สำหรับผู้เรียนชาวไทย",
   applicationName: "小步 HSK3",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
+  },
   appleWebApp: { capable: true, title: "小步 HSK3", statusBarStyle: "default" },
 };
 

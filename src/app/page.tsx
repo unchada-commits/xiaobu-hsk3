@@ -13,8 +13,8 @@ import {
 } from "@/lib/progress";
 import { useStudyTimer } from "@/lib/use-study-timer";
 
-type View = "home" | "lessons" | "lesson" | "flashcards" | "quiz" | "progress";
-type QuizMode = "chinese-to-thai" | "thai-to-chinese";
+type View = "home" | "lessons" | "lesson" | "flashcards" | "quiz" | "listening" | "progress";
+type QuizMode = "chinese-to-thai" | "thai-to-chinese" | "listening";
 type UpdateProgress = (change: (current: Progress) => Progress) => void;
 
 const COURSE_NAME = "HSK 3.0";
@@ -22,11 +22,16 @@ let activeUtterance: SpeechSynthesisUtterance | null = null;
 let speechTimer: ReturnType<typeof setTimeout> | null = null;
 let activeAudio: HTMLAudioElement | null = null;
 
-function speak(text: string) {
+const soundKey = (pinyin: string) => pinyin.toLowerCase().replace(/[\s'’]/g, "");
+
+function speak(text: string, onUnavailable?: () => void) {
   if (typeof window === "undefined") return;
 
   const playSystemVoice = () => {
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
+      onUnavailable?.();
+      return;
+    }
     const synth = window.speechSynthesis;
     const utterance = new SpeechSynthesisUtterance(text);
     const chineseVoice = synth.getVoices().find((voice) => /^zh[-_](CN|Hans)/i.test(voice.lang))
@@ -35,8 +40,12 @@ function speak(text: string) {
     utterance.voice = chineseVoice ?? null;
     utterance.rate = 0.78;
     utterance.volume = 1;
-    utterance.onend = utterance.onerror = () => {
+    utterance.onend = () => {
       if (activeUtterance === utterance) activeUtterance = null;
+    };
+    utterance.onerror = (event) => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      if (event.error !== "canceled" && event.error !== "interrupted") onUnavailable?.();
     };
     activeUtterance = utterance;
     synth.resume();
@@ -56,11 +65,18 @@ function speak(text: string) {
       if (activeAudio === audio) activeAudio = null;
       playSystemVoice();
     };
-    void audio.play().catch(() => playSystemVoice());
+    void audio.play().catch(() => {
+      // Ignore clips that were replaced by a newer one or already handled by onerror.
+      if (activeAudio !== audio) return;
+      activeAudio = null;
+      playSystemVoice();
+    });
   };
 
   if (speechTimer) clearTimeout(speechTimer);
-  const useAudioFile = /Android|SamsungBrowser/i.test(navigator.userAgent);
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const useAudioFile = /Android|SamsungBrowser/i.test(navigator.userAgent)
+    || !voices.some((voice) => /^zh/i.test(voice.lang));
   if (useAudioFile) {
     window.speechSynthesis?.cancel();
     playAudioFallback();
@@ -107,7 +123,7 @@ export default function App() {
   }, []);
 
   const addStudyTime = useCallback((ms: number) => updateProgress((current) => recordStudyTime(current, ms)), [updateProgress]);
-  useStudyTimer(view === "lesson" || view === "flashcards" || view === "quiz", addStudyTime);
+  useStudyTimer(view === "lesson" || view === "flashcards" || view === "quiz" || view === "listening", addStudyTime);
 
   const navigate = (next: View) => { setView(next); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const openLesson = (lesson: Lesson) => { setSelectedLesson(lesson); navigate("lesson"); };
@@ -120,7 +136,8 @@ export default function App() {
         {view === "lessons" && <LessonsPage progress={progress} openLesson={openLesson} />}
         {view === "lesson" && <LessonPlayer lesson={selectedLesson} progress={progress} updateProgress={updateProgress} navigate={navigate} />}
         {view === "flashcards" && <Flashcards progress={progress} updateProgress={updateProgress} />}
-        {view === "quiz" && <Quiz progress={progress} updateProgress={updateProgress} navigate={navigate} />}
+        {view === "quiz" && <Quiz key="quiz" progress={progress} updateProgress={updateProgress} navigate={navigate} />}
+        {view === "listening" && <Quiz key="listening" initialMode="listening" progress={progress} updateProgress={updateProgress} navigate={navigate} />}
         {view === "progress" && <ProgressPage progress={progress} />}
       </main>
       <MobileNav view={view} navigate={navigate} />
@@ -133,7 +150,7 @@ function Header({ view, progress, navigate, menuOpen, setMenuOpen }: { view: Vie
   return <header className="topbar">
     <button className="brand" onClick={() => navigate("home")}><span className="brand-mark">小步</span><span><b>เสี่ยวปู้</b><small>ภาษาจีนทีละก้าว</small></span></button>
     <nav className={menuOpen ? "desktop-nav open" : "desktop-nav"}>
-      {nav.map(([id, label]) => <button key={id} className={view === id || (view === "lesson" && id === "lessons") ? "active" : ""} onClick={() => navigate(id)}>{label}</button>)}
+      {nav.map(([id, label]) => <button key={id} className={view === id || (view === "lesson" && id === "lessons") || (view === "listening" && id === "quiz") ? "active" : ""} onClick={() => navigate(id)}>{label}</button>)}
     </nav>
     <div className="header-actions"><button className="streak-pill"><Flame size={17} fill="currentColor"/> {getStreak(progress)} วัน</button><button aria-label="เปิดเมนู" className="menu-button" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button></div>
   </header>;
@@ -167,7 +184,7 @@ function Dashboard({ progress, openLesson, navigate }: { progress: Progress; ope
 
     <section className="section-wrap tools-section"><div className="section-heading"><div><span className="kicker">ฝึกครบทุกทักษะ</span><h2>เครื่องมือฝึกฝน</h2></div></div><div className="tool-grid">
       <button onClick={() => navigate("flashcards")}><span className="tool-icon coral"><LibraryBig/></span><b>แฟลชการ์ด</b><small>จำศัพท์แบบเห็นผล</small><ChevronRight/></button>
-      <button onClick={() => navigate("quiz")}><span className="tool-icon gold"><Headphones/></span><b>ฝึกฟัง</b><small>ฟังแล้วเลือกคำตอบ</small><ChevronRight/></button>
+      <button onClick={() => navigate("listening")}><span className="tool-icon gold"><Headphones/></span><b>ฝึกฟัง</b><small>ฟังแล้วเลือกคำตอบ</small><ChevronRight/></button>
       <button onClick={() => navigate("quiz")}><span className="tool-icon blue"><GraduationCap/></span><b>แบบทดสอบ</b><small>เช็กความเข้าใจ</small><ChevronRight/></button>
       <button onClick={() => navigate("progress")}><span className="tool-icon green"><BarChart3/></span><b>สถิติของฉัน</b><small>ดูพัฒนาการทั้งหมด</small><ChevronRight/></button>
     </div></section>
@@ -199,7 +216,7 @@ function LessonPlayer({ lesson, progress, updateProgress, navigate }: { lesson: 
   };
   return <section className="section-wrap page-section lesson-player"><button className="back-button" onClick={() => navigate("lessons")}><ArrowLeft size={18}/> บทเรียนทั้งหมด</button><div className="lesson-header"><span className={`big-symbol ${lesson.color}`}>{lesson.icon}</span><div><span>บทที่ {lesson.id}</span><h1>{lesson.title}</h1><p>{lesson.subtitle}</p></div></div><div className="tabs"><button className={tab === "vocab" ? "active" : ""} onClick={() => setTab("vocab")}>คำศัพท์</button><button className={tab === "grammar" ? "active" : ""} onClick={() => setTab("grammar")}>แกรมม่า</button><button className={tab === "dialogue" ? "active" : ""} onClick={() => setTab("dialogue")}>บทสนทนา</button></div>
   {tab === "vocab" && <><div className="vocab-list">{lesson.words.slice(0, visibleWords).map((w, i) => <article key={w.id} className="vocab-row"><span className="word-index">{i + 1}</span><div className="hanzi">{w.hanzi}</div><div className="word-main"><b>{w.pinyin}</b><span>{w.thai}</span><small>{w.type}</small></div><div className="example"><b>{w.example}</b><span>{w.examplePinyin}</span><small>{w.exampleThai}</small></div><button className="sound-button" onClick={() => speak(w.hanzi)} aria-label={`ฟังเสียง ${w.hanzi}`}><Volume2/></button></article>)}</div>{visibleWords < lesson.words.length && <button className="load-more-button" onClick={() => setVisibleWords((count) => Math.min(count + 30, lesson.words.length))}>แสดงคำศัพท์เพิ่ม ({lesson.words.length - visibleWords} คำ)</button>}</>}
-  {tab === "grammar" && <GrammarPanel grammar={lesson.grammar} lessonId={lesson.id} onAnswer={() => updateProgress((current) => recordAnswer(current))} />}
+  {tab === "grammar" && [lesson.grammar, ...lesson.reviewGrammar].map((grammar) => <GrammarPanel key={grammar.title} grammar={grammar} lessonId={lesson.id} onAnswer={() => updateProgress((current) => recordAnswer(current))} />)}
   {tab === "dialogue" && <div className="dialogue-card"><div className="dialogue-head"><h2>บทสนทนาสั้น</h2><button onClick={() => speak(lesson.dialogue.map(d => d.hanzi).join(" "))}><Volume2/> ฟังทั้งหมด</button></div>{lesson.dialogue.map((d, i) => <div className="dialogue-line" key={i}><span>{d.speaker}</span><button onClick={() => speak(d.hanzi)}><Volume2/></button><div><b>{d.hanzi}</b><em>{d.pinyin}</em><small>{d.thai}</small></div></div>)}</div>}
   <button className="complete-button" onClick={complete}><Check/> {progress.completedLessons.includes(lesson.id) ? "เรียนบทนี้แล้ว" : "เรียนจบบทนี้ +50 XP"}</button></section>;
 }
@@ -261,8 +278,8 @@ function Flashcards({ progress, updateProgress }: { progress: Progress; updatePr
   return <section className="section-wrap page-section centered"><div className="page-title"><span className="kicker">ทบทวนวันนี้</span><h1>แฟลชการ์ด</h1><p>{index + 1} / {cards.length} · แตะการ์ดเพื่อดูคำตอบ</p></div><div className={`flashcard ${flipped ? "flipped" : ""}`} onClick={() => setFlipped(!flipped)}><button className="card-sound" onClick={e => { e.stopPropagation(); speak(word.hanzi); }}><Volume2/></button>{!flipped ? <><span className="card-label">คำนี้แปลว่าอะไร?</span><strong>{word.hanzi}</strong><em>{word.pinyin}</em></> : <><span className="card-label">คำตอบ</span><strong className="thai-answer">{word.thai}</strong><em>{word.hanzi} · {word.pinyin}</em><small>{word.example} — {word.exampleThai}</small></>}</div>{flipped && <div className="rating-buttons"><button onClick={() => rate(false)}><RotateCcw/> ยังไม่แม่น</button><button onClick={() => rate(true)}><Check/> จำได้แล้ว</button></div>}</section>;
 }
 
-function Quiz({ progress, updateProgress, navigate }: { progress: Progress; updateProgress: UpdateProgress; navigate: (v: View) => void }) {
-  const [quizMode, setQuizMode] = useState<QuizMode | null>(null);
+function Quiz({ initialMode = null, progress, updateProgress, navigate }: { initialMode?: QuizMode | null; progress: Progress; updateProgress: UpdateProgress; navigate: (v: View) => void }) {
+  const [quizMode, setQuizMode] = useState<QuizMode | null>(initialMode);
   const [quizSeed, setQuizSeed] = useState(0);
   // Keyed by value: progress is reloaded on every save, and a new array must not reshuffle the questions mid-quiz.
   const completedKey = progress.completedLessons.join(",");
@@ -303,6 +320,7 @@ function Quiz({ progress, updateProgress, navigate }: { progress: Progress; upda
           candidate.id !== word.id
           && candidate.thai !== word.thai
           && candidate.hanzi !== word.hanzi
+          && (quizMode !== "listening" || soundKey(candidate.pinyin) !== soundKey(word.pinyin))
           && candidates.findIndex((item) => item.hanzi === candidate.hanzi || item.thai === candidate.thai) === candidateIndex,
         )
         .slice(0, 3);
@@ -314,7 +332,18 @@ function Quiz({ progress, updateProgress, navigate }: { progress: Progress; upda
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [audioFailed, setAudioFailed] = useState(false);
   const q = questions[index];
+  const listening = quizMode === "listening";
+
+  const playWord = (hanzi: string) => {
+    setAudioFailed(false);
+    speak(hanzi, () => setAudioFailed(true));
+  };
+
+  useEffect(() => {
+    if (q?.direction === "listening") playWord(q.word.hanzi);
+  }, [q]);
 
   if (completedLessons.length === 0) {
     return <section className="section-wrap page-section quiz-page"><article className="quiz-empty"><span className="result-icon"><BookOpen/></span><span className="kicker">ยังไม่มีชุดคำถาม</span><h1>เรียนให้จบอย่างน้อย 1 บทก่อน</h1><p>แบบฝึกหัดจะสุ่มคำศัพท์จากบทที่เรียนจบแล้ว บทละ 3–5 ข้อ</p><button className="primary-button" onClick={() => navigate("lessons")}>ไปหน้าบทเรียน <ArrowRight size={18}/></button></article></section>;
@@ -331,7 +360,7 @@ function Quiz({ progress, updateProgress, navigate }: { progress: Progress; upda
   };
 
   if (!quizMode) {
-    return <section className="section-wrap page-section quiz-page"><div className="page-title"><span className="kicker">เลือกรูปแบบการฝึก</span><h1>อยากฝึกแบบไหนดี?</h1><p>เลือกทิศทางที่ต้องการ แล้วระบบจะสุ่ม 3–5 ข้อต่อบทที่เรียนจบ</p></div><div className="quiz-mode-grid"><button onClick={() => selectMode("chinese-to-thai")}><span className="mode-script">中文</span><ArrowRight/><span className="mode-target">ไทย</span><b>จีน → ไทย</b><small>ดูอักษรจีน แล้วเลือกความหมายภาษาไทย</small></button><button onClick={() => selectMode("thai-to-chinese")}><span className="mode-script thai">ไทย</span><ArrowRight/><span className="mode-target chinese">中文</span><b>ไทย → จีน</b><small>ดูความหมายภาษาไทย แล้วเลือกอักษรจีน</small></button></div></section>;
+    return <section className="section-wrap page-section quiz-page"><div className="page-title"><span className="kicker">เลือกรูปแบบการฝึก</span><h1>อยากฝึกแบบไหนดี?</h1><p>เลือกทิศทางที่ต้องการ แล้วระบบจะสุ่ม 3–5 ข้อต่อบทที่เรียนจบ</p></div><div className="quiz-mode-grid"><button onClick={() => selectMode("chinese-to-thai")}><span className="mode-script">中文</span><ArrowRight/><span className="mode-target">ไทย</span><b>จีน → ไทย</b><small>ดูอักษรจีน แล้วเลือกความหมายภาษาไทย</small></button><button onClick={() => selectMode("thai-to-chinese")}><span className="mode-script thai">ไทย</span><ArrowRight/><span className="mode-target chinese">中文</span><b>ไทย → จีน</b><small>ดูความหมายภาษาไทย แล้วเลือกอักษรจีน</small></button><button onClick={() => selectMode("listening")}><span className="mode-script mode-listen"><Headphones/></span><ArrowRight/><span className="mode-target">ไทย</span><b>ฟัง → ไทย</b><small>ฟังเสียงจีน แล้วเลือกความหมายภาษาไทย</small></button></div></section>;
   }
 
   const checkAnswer = () => {
@@ -368,7 +397,7 @@ function Quiz({ progress, updateProgress, navigate }: { progress: Progress; upda
   }
 
   const thaiToChinese = q.direction === "thai-to-chinese";
-  return <section className="section-wrap page-section quiz-page"><div className="quiz-top"><div><span className="kicker">{thaiToChinese ? "เลือกคำศัพท์จีน" : "เลือกคำแปล"}</span><h1>แบบฝึกหัด</h1></div><div className="quiz-status"><button onClick={() => setQuizMode(null)}>เปลี่ยนโหมด</button><span>{index + 1} / {questions.length}</span></div></div><div className="quiz-progress"><i style={{ width: `${((index + 1) / questions.length) * 100}%` }}/></div><article className={`question-card ${thaiToChinese ? "thai-question" : ""}`}>{!thaiToChinese && <button onClick={() => speak(q.word.hanzi)}><Volume2/></button>}<small>{thaiToChinese ? "คำภาษาไทยนี้ตรงกับคำศัพท์จีนข้อใด?" : "คำนี้มีความหมายว่าอะไร?"}</small><strong>{thaiToChinese ? q.word.thai : q.word.hanzi}</strong><em>{thaiToChinese ? "เลือกอักษรจีนที่ถูกต้อง" : q.word.pinyin}</em></article><div className={`choice-grid ${thaiToChinese ? "chinese-choices" : ""}`}>{q.choices.map((c, i) => {
+  return <section className="section-wrap page-section quiz-page"><div className="quiz-top"><div><span className="kicker">{listening ? "ฟังแล้วเลือกคำแปล" : thaiToChinese ? "เลือกคำศัพท์จีน" : "เลือกคำแปล"}</span><h1>{listening ? "ฝึกฟัง" : "แบบฝึกหัด"}</h1></div><div className="quiz-status"><button onClick={() => setQuizMode(null)}>เปลี่ยนโหมด</button><span>{index + 1} / {questions.length}</span></div></div><div className="quiz-progress"><i style={{ width: `${((index + 1) / questions.length) * 100}%` }}/></div>{listening ? <article className="question-card listening-question"><button type="button" onClick={() => playWord(q.word.hanzi)} aria-label="ฟังเสียงคำศัพท์อีกครั้ง"><Volume2/></button><small>คำที่ได้ยินมีความหมายว่าอะไร?</small>{submitted ? <><strong>{q.word.hanzi}</strong><em>{q.word.pinyin}</em></> : <em>แตะลำโพงเพื่อฟังอีกครั้ง</em>}{audioFailed && <p role="alert">เล่นเสียงไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วแตะลำโพงอีกครั้ง</p>}</article> : <article className={`question-card ${thaiToChinese ? "thai-question" : ""}`}>{!thaiToChinese && <button onClick={() => speak(q.word.hanzi)}><Volume2/></button>}<small>{thaiToChinese ? "คำภาษาไทยนี้ตรงกับคำศัพท์จีนข้อใด?" : "คำนี้มีความหมายว่าอะไร?"}</small><strong>{thaiToChinese ? q.word.thai : q.word.hanzi}</strong><em>{thaiToChinese ? "เลือกอักษรจีนที่ถูกต้อง" : q.word.pinyin}</em></article>}<div className={`choice-grid ${thaiToChinese ? "chinese-choices" : ""}`}>{q.choices.map((c, i) => {
     const state = submitted ? (c.id === q.word.id ? "correct" : c.id === selected ? "wrong" : "") : c.id === selected ? "selected" : "";
     if (thaiToChinese) {
       return <div className="choice-with-sound" key={c.id}>
@@ -389,4 +418,4 @@ function ProgressPage({ progress }: { progress: Progress }) {
   return <section className="section-wrap page-section"><div className="page-title"><span className="kicker">พัฒนาการของฉัน</span><h1>ความคืบหน้า</h1><p>เก่งขึ้นทุกวัน เพราะคุณไม่หยุดก้าว</p></div><div className="progress-hero"><div className="large-ring" style={{ "--progress": `${percent * 3.6}deg` } as React.CSSProperties}><div><strong>{percent}%</strong><small>จบหลักสูตร</small></div></div><div><span>{COURSE_NAME} JOURNEY</span><h2>{percent < 50 ? "กำลังสร้างรากฐานที่แข็งแรง" : "ใกล้ถึงเป้าหมายแล้ว"}</h2><p>เรียนจบ {validCompleted.length} จาก {lessons.length} บท · ทำต่อไปนะ!</p></div></div><div className="metric-grid"><article><Flame/><strong>{getStreak(progress)}</strong><span>วันต่อเนื่อง</span></article><article><LibraryBig/><strong>{validMastered.length}</strong><span>คำที่จำได้</span></article><article><Trophy/><strong>{progress.xp}</strong><span>XP ทั้งหมด</span></article><article><Clock3/><strong>{getStudyMinutes(progress)}</strong><span>นาทีที่เรียน</span></article></div><h2 className="subheading">ความคืบหน้ารายบท</h2><div className="chapter-progress">{lessons.map(l => <div key={l.id}><span>{String(l.id).padStart(2,"0")}</span><p><b>{l.title}</b><i><em style={{ width: validCompleted.includes(l.id) ? "100%" : "0%" }}/></i></p><small>{validCompleted.includes(l.id) ? "100%" : "0%"}</small></div>)}</div></section>;
 }
 
-function MobileNav({ view, navigate }: { view: View; navigate: (v: View) => void }) { const items = [["home", Home, "หน้าหลัก"], ["lessons", BookOpen, "บทเรียน"], ["flashcards", RotateCcw, "ทบทวน"], ["quiz", Medal, "ฝึกทำ"], ["progress", BarChart3, "สถิติ"]] as const; return <nav className="mobile-nav">{items.map(([v, Icon, label]) => <button key={v} className={view === v || (view === "lesson" && v === "lessons") ? "active" : ""} onClick={() => navigate(v)}><Icon/><span>{label}</span></button>)}</nav>; }
+function MobileNav({ view, navigate }: { view: View; navigate: (v: View) => void }) { const items = [["home", Home, "หน้าหลัก"], ["lessons", BookOpen, "บทเรียน"], ["flashcards", RotateCcw, "ทบทวน"], ["quiz", Medal, "ฝึกทำ"], ["progress", BarChart3, "สถิติ"]] as const; return <nav className="mobile-nav">{items.map(([v, Icon, label]) => <button key={v} className={view === v || (view === "lesson" && v === "lessons") || (view === "listening" && v === "quiz") ? "active" : ""} onClick={() => navigate(v)}><Icon/><span>{label}</span></button>)}</nav>; }

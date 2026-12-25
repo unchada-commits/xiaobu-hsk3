@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "generate:vocabulary": "node scripts/generate-hsk3-vocabulary.mjs",
+    "generate:examples": "node scripts/generate-example-sentences.mjs",
     "validate:vocabulary": "node scripts/validate-hsk3-vocabulary.mjs"
   },
   "dependencies": {
